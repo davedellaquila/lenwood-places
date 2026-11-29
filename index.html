@@ -23,10 +23,10 @@
 :root{
   --bg:#eef3f2; --paper:#ffffff; --card:#ffffff; --ink:#10262e; --muted:#5b6f76; --line:#c9d8d5;
   --gold:#e07a1f; --gold-bg:#fdeeda; --rust:#0b7285; --rust-bg:#e0f0f3; --teal:#177245; --teal-bg:#e2f2e7;
-  --chip:#e6efed; --shadow:0 10px 30px rgba(16,38,46,.08);
+  --chip:#e6efed; --town:#e9e7e0; --shadow:0 10px 30px rgba(16,38,46,.08);
 }
 @media (prefers-color-scheme: dark){
-  :root{ --bg:#0b1418; --paper:#152329; --card:#1a2c33; --ink:#e8f2f0; --muted:#9db4b8; --line:#2c4148; --gold:#ffb35c; --gold-bg:#3a2a16; --rust:#4dd0e1; --rust-bg:#12333b; --teal:#5fd08a; --teal-bg:#14301f; --chip:#1e323a; --shadow:0 10px 30px rgba(0,0,0,.35); }
+  :root{ --bg:#0b1418; --paper:#152329; --card:#1a2c33; --ink:#e8f2f0; --muted:#9db4b8; --line:#2c4148; --gold:#ffb35c; --gold-bg:#3a2a16; --rust:#4dd0e1; --rust-bg:#12333b; --teal:#5fd08a; --teal-bg:#14301f; --chip:#1e323a; --town:#26313a; --shadow:0 10px 30px rgba(0,0,0,.35); }
 }
 *{box-sizing:border-box} html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,system-ui,sans-serif;line-height:1.55}
@@ -92,6 +92,10 @@ h1{font-family:Georgia,serif;font-size:clamp(38px,6vw,64px);line-height:.95;marg
 .filters.regions[hidden]{display:none}
 .filters button{min-height:38px;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer;font-size:13.5px}
 .filters button.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* Pill groups (Dave, Nov 29, 2026): three whisper tints so the eye can tell the groups apart — categories neutral base, towns warm gray, map-app pale green-blue (the Visited bar family). Selected state stays the dark ink pill in every group. */
+#pills button:not(.active){background:var(--chip)}
+.towns button:not(.active){background:var(--town)}
+.mappref button:not(.active){background:var(--teal-bg)}
 .filters button:focus-visible,.search:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .towns{margin-top:8px}
 .towns button{font-size:12.5px;min-height:34px;padding:6px 11px}
