@@ -632,7 +632,7 @@ function updateNearUI(){
   var bar=$('nearbar'); if(bar) bar.hidden=!state.near;
   document.querySelectorAll('[data-near-radius]').forEach(function(x){ x.classList.toggle('active', x.getAttribute('data-near-radius')===String(state.nearRadius)); });
 }
-function setNearOff(){ state.near=false; nearPos=null; saveState(); updateNearUI(); renderGrid(true); }
+function setNearOff(){ state.near=false; nearPos=null; saveState(); updateNearUI(); renderPills(); renderGrid(true); }
 function requestNear(scroll){
   if(!('geolocation' in navigator)){ showNearMsg('This browser cannot share a location, so Near me is unavailable here.'); return; }
   showNearMsg('');
@@ -640,7 +640,7 @@ function requestNear(scroll){
     nearPos={ lat: pos.coords.latitude, lng: pos.coords.longitude };
     noteFix(nearPos.lat, nearPos.lng);
     computeDistances();
-    state.near=true; saveState(); updateNearUI(); renderGrid(true);
+    state.near=true; saveState(); updateNearUI(); renderPills(); renderGrid(true);
     if(scroll) scrollToResults();
   }, function(err){
     if(err && err.code===1) showNearMsg('Location is off for this site. To use Near me, allow location for this page in your browser or iPhone Settings, then tap Near me again.');
@@ -906,7 +906,7 @@ function renderRegions(){
   });
   regionsEl.innerHTML=html;
   regionsEl.querySelectorAll('button[data-region]').forEach(function(b){
-    b.addEventListener('click', function(){ var v=b.getAttribute('data-region'); state.region=(state.region===v && v!=='') ? '' : v; state.shown=PAGE; saveState(); renderRegions(); renderTowns(); renderGrid(true); scrollToResults(); });
+    b.addEventListener('click', function(){ var v=b.getAttribute('data-region'); state.region=(state.region===v && v!=='') ? '' : v; state.shown=PAGE; saveState(); renderPills(); renderGrid(true); scrollToResults(); });
   });
 }
 
@@ -1065,7 +1065,7 @@ function renderCountyPills(){
   townsEl.innerHTML=html;
   wireGeoToggle();
   var tc=townsEl.querySelector('button[data-town-clear]');
-  if(tc) tc.addEventListener('click', function(){ state.town=''; townsOpen=false; state.shown=PAGE; saveState(); renderTowns(); renderGrid(true); scrollToResults(); });
+  if(tc) tc.addEventListener('click', function(){ state.town=''; townsOpen=false; state.shown=PAGE; saveState(); renderPills(); renderGrid(true); scrollToResults(); });
   townsEl.querySelectorAll('button[data-county]').forEach(function(b){
     b.addEventListener('click', function(){
       var v=b.getAttribute('data-county');
@@ -1075,7 +1075,7 @@ function renderCountyPills(){
         rows.forEach(function(r){ if(r.city===state.town && r.region===state.county) inCounty=true; });
         if(!inCounty) state.town='';
       }
-      townsOpen=false; state.shown=PAGE; saveState(); renderTowns(); renderGrid(true); scrollToResults();
+      townsOpen=false; state.shown=PAGE; saveState(); renderPills(); renderGrid(true); scrollToResults();
     });
   });
 }
@@ -1107,13 +1107,13 @@ function renderTowns(){
   }
   townsEl.innerHTML=html;
   townsEl.querySelectorAll('button[data-town]').forEach(function(b){
-    b.addEventListener('click', function(){ var v=b.getAttribute('data-town'); state.town=(state.town===v && v!=='') ? '' : v; townsOpen=false; state.shown=PAGE; saveState(); renderTowns(); renderGrid(true); scrollToResults(); });
+    b.addEventListener('click', function(){ var v=b.getAttribute('data-town'); state.town=(state.town===v && v!=='') ? '' : v; townsOpen=false; state.shown=PAGE; saveState(); renderPills(); renderGrid(true); scrollToResults(); });
   });
   var tg=townsEl.querySelector('button[data-towns-toggle]');
   if(tg) tg.addEventListener('click', function(){ townsOpen=!townsOpen; renderTowns(); });
   wireGeoToggle();
   var cc=townsEl.querySelector('button[data-county-clear]');
-  if(cc) cc.addEventListener('click', function(){ state.county=''; townsOpen=false; state.shown=PAGE; saveState(); renderTowns(); renderGrid(true); scrollToResults(); });
+  if(cc) cc.addEventListener('click', function(){ state.county=''; townsOpen=false; state.shown=PAGE; saveState(); renderPills(); renderGrid(true); scrollToResults(); });
 }
 /* Preferred map app — the Burgers guide pattern (Nov 24, 2026): one
    device-saved choice drives every map link. The storage key is SHARED with
@@ -1673,7 +1673,7 @@ if(nearBtn){ nearBtn.addEventListener('click', function(){
   if(state.near){ setNearOff(); showNearMsg(''); } else { requestNear(true); }
 }); }
 document.querySelectorAll('[data-near-radius]').forEach(function(x){
-  x.addEventListener('click', function(){ state.nearRadius=x.getAttribute('data-near-radius'); saveState(); updateNearUI(); renderGrid(true); });
+  x.addEventListener('click', function(){ state.nearRadius=x.getAttribute('data-near-radius'); saveState(); updateNearUI(); renderPills(); renderGrid(true); });
 });
 updateNearUI();
 var detailSaveBtn=$('detail-save');
@@ -1824,7 +1824,7 @@ loadLocations().then(ingestLocations).catch(bootLoadError);
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612122303';
+var BUILD = '202612122305';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
