@@ -86,6 +86,15 @@ h1{font-family:Georgia,serif;font-size:clamp(38px,6vw,64px);line-height:.95;marg
 .hidevisited[aria-pressed="true"]{background:var(--teal);color:#fff;border-color:var(--teal)}
 .savfilter{min-height:38px;padding:8px 13px;border-radius:999px;border:1px solid var(--gold);background:transparent;color:var(--ink);font-weight:600;cursor:pointer;font-family:Inter,sans-serif;font-size:13.5px}
 .savfilter[aria-pressed="true"]{background:var(--gold);color:#fff;border-color:var(--gold)}
+.nearfilter{min-height:38px;padding:8px 13px;border-radius:999px;border:1px solid var(--rust);background:transparent;color:var(--rust);font-weight:600;cursor:pointer;font-family:Inter,sans-serif;font-size:13.5px}
+.nearfilter[aria-pressed="true"]{background:var(--rust);color:#fff;border-color:var(--rust)}
+.nearbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.nearbar[hidden]{display:none}
+.nearbar-label{font-family:Inter,sans-serif;font-size:13px;color:var(--muted);font-weight:600}
+.nearbar button{min-height:34px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer;font-family:Inter,sans-serif;font-size:13px}
+.nearbar button.active{background:var(--rust);color:#fff;border-color:var(--rust)}
+.nearmsg{margin:8px 2px 0;font-size:13.5px;color:var(--rust)}
+.card .meta .dist{color:var(--rust);font-weight:700}
 .save-star{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:44px;font-size:22px;line-height:1;color:var(--muted);cursor:pointer;border-radius:10px}
 .save-star[aria-pressed="true"]{color:var(--gold)}
 .save-star:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -271,7 +280,9 @@ html{overscroll-behavior-y:none}
     <div class="filters regions" id="regions" role="group" aria-label="Filter wineries by region" hidden></div>
     <div class="filters towns" id="towns" role="group" aria-label="Filter by town"></div>
     <div class="filters mappref" role="group" aria-label="Preferred map app"><span class="mappref-label">Maps:</span><button type="button" data-mappref="google">Google Maps</button><button type="button" data-mappref="apple">Apple Maps</button><button type="button" data-mappref="osm">OpenStreetMap</button></div>
-    <div class="visitedbar" id="visitedbar"><strong id="visited-count">Visited 0 of 0</strong><div class="visited-progress-track"><div class="visited-progress-fill" id="visited-fill"></div></div><button type="button" class="hidevisited" id="hide-visited" aria-pressed="false">Hide visited</button><button type="button" class="savfilter" id="saved-only" aria-pressed="false">★ Saved</button></div>
+    <div class="visitedbar" id="visitedbar"><strong id="visited-count">Visited 0 of 0</strong><div class="visited-progress-track"><div class="visited-progress-fill" id="visited-fill"></div></div><button type="button" class="hidevisited" id="hide-visited" aria-pressed="false">Hide visited</button><button type="button" class="savfilter" id="saved-only" aria-pressed="false">★ Saved</button><button type="button" class="nearfilter" id="near-me" aria-pressed="false">📍 Near me</button></div>
+    <div class="nearbar" id="nearbar" hidden><span class="nearbar-label">Within:</span><button type="button" data-near-radius="5">5 mi</button><button type="button" data-near-radius="10">10 mi</button><button type="button" data-near-radius="25">25 mi</button><button type="button" data-near-radius="50">50 mi</button><button type="button" data-near-radius="nearest">Nearest 50</button></div>
+    <p class="nearmsg" id="near-msg" hidden></p>
     <div class="count" id="count" aria-live="polite"></div>
   </div>
   <div class="grid" id="grid"><p class="empty" id="loading">Loading places…</p></div>
@@ -571,12 +582,12 @@ function regionApplies(){ return state.cat==='winery' && !!state.region; }
 
 /* ---------- state ---------- */
 var rows = [], bySlug = {}, evByLoc = {}, eventsLoaded = false;
-var state = { q:'', cat:'all', town:'', region:'', county:'', geoMode:'towns', shown: PAGE, hideVisited:false, savedOnly:false };
+var state = { q:'', cat:'all', town:'', region:'', county:'', geoMode:'towns', shown: PAGE, hideVisited:false, savedOnly:false, near:false, nearRadius:'25' };
 try{
   var saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
-  if(saved){ state.q = saved.q||''; state.cat = saved.cat||'all'; state.town = saved.town||''; state.region = saved.region||''; state.county = saved.county||''; state.geoMode = (saved.geoMode==='counties') ? 'counties' : 'towns'; state.hideVisited = !!saved.hideVisited; state.savedOnly = !!saved.savedOnly; }
+  if(saved){ state.q = saved.q||''; state.cat = saved.cat||'all'; state.town = saved.town||''; state.region = saved.region||''; state.county = saved.county||''; state.geoMode = (saved.geoMode==='counties') ? 'counties' : 'towns'; state.hideVisited = !!saved.hideVisited; state.savedOnly = !!saved.savedOnly; state.near = !!saved.near; if(saved.nearRadius) state.nearRadius = String(saved.nearRadius); }
 }catch(e){}
-function saveState(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({q:state.q, cat:state.cat, town:state.town, region:state.region, county:state.county, geoMode:state.geoMode, hideVisited:state.hideVisited, savedOnly:state.savedOnly})); }catch(e){} }
+function saveState(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({q:state.q, cat:state.cat, town:state.town, region:state.region, county:state.county, geoMode:state.geoMode, hideVisited:state.hideVisited, savedOnly:state.savedOnly, near:state.near, nearRadius:state.nearRadius})); }catch(e){} }
 
 /* ---------- visited (Burgers guide pattern, Nov 24, 2026) ---------- */
 var VISITED_KEY='lenwoodloc.visited.v1';
@@ -592,6 +603,51 @@ var SAVED_KEY='gcloc.saved.v1';
 function loadSaved(){ try{ var v=JSON.parse(localStorage.getItem(SAVED_KEY)||'{}'); return (v && typeof v==='object')? v : {}; }catch(e){ return {}; } }
 var savedSet=loadSaved();
 function saveSaved(){ try{ localStorage.setItem(SAVED_KEY, JSON.stringify(savedSet)); }catch(e){} }
+/* ---------- Near me (Dave, Dec 12, 2026) ----------
+   Device-location list: the reader taps Near me, the browser asks for
+   permission (never silent), and the list re-sorts by distance with the
+   distance on each card. Radius picks: 5/10/25/50 mi or the nearest 50.
+   Composes with the category/geography/search filters — it narrows and
+   sorts the same filtered() list. Permission denied or no fix shows a
+   plain message and leaves the list exactly as it was. */
+var nearPos=null;
+function distMi(lat1, lon1, lat2, lon2){
+  var R=3958.8, p=Math.PI/180;
+  var a=Math.pow(Math.sin((lat2-lat1)*p/2),2) + Math.cos(lat1*p)*Math.cos(lat2*p)*Math.pow(Math.sin((lon2-lon1)*p/2),2);
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+function computeDistances(){
+  rows.forEach(function(r){
+    r._dist = (nearPos && typeof r.latitude==='number' && typeof r.longitude==='number') ? distMi(nearPos.lat, nearPos.lng, r.latitude, r.longitude) : null;
+  });
+}
+function fmtDist(d){ return d<10 ? d.toFixed(1) : String(Math.round(d)); }
+function nearRadiusLabel(){ return state.nearRadius==='nearest' ? 'Nearest 50' : 'Within '+state.nearRadius+' mi'; }
+function showNearMsg(msg){
+  var el=$('near-msg'); if(!el) return;
+  if(msg){ el.textContent=msg; el.hidden=false; } else { el.textContent=''; el.hidden=true; }
+}
+function updateNearUI(){
+  var b=$('near-me'); if(b) b.setAttribute('aria-pressed', state.near?'true':'false');
+  var bar=$('nearbar'); if(bar) bar.hidden=!state.near;
+  document.querySelectorAll('[data-near-radius]').forEach(function(x){ x.classList.toggle('active', x.getAttribute('data-near-radius')===String(state.nearRadius)); });
+}
+function setNearOff(){ state.near=false; nearPos=null; saveState(); updateNearUI(); renderGrid(true); }
+function requestNear(scroll){
+  if(!('geolocation' in navigator)){ showNearMsg('This browser cannot share a location, so Near me is unavailable here.'); return; }
+  showNearMsg('');
+  navigator.geolocation.getCurrentPosition(function(pos){
+    nearPos={ lat: pos.coords.latitude, lng: pos.coords.longitude };
+    computeDistances();
+    state.near=true; saveState(); updateNearUI(); renderGrid(true);
+    if(scroll) scrollToResults();
+  }, function(err){
+    if(err && err.code===1) showNearMsg('Location is off for this site. To use Near me, allow location for this page in your browser or iPhone Settings, then tap Near me again.');
+    else if(err && err.code===3) showNearMsg('That took too long to get a location fix \u2014 tap Near me to try again.');
+    else showNearMsg('Your location is not available right now \u2014 the list is unchanged.');
+    if(state.near) setNearOff();
+  }, { enableHighAccuracy:false, timeout:10000, maximumAge:300000 });
+}
 function syncSavedUI(slug){
   var on=!!savedSet[slug];
   document.querySelectorAll('[data-save="'+slug+'"]').forEach(function(el){
@@ -764,7 +820,7 @@ function applyEvents(events){
 /* ---------- list rendering ---------- */
 function filtered(){
   var q=normName(state.q);
-  return rows.filter(function(r){
+  var list=rows.filter(function(r){
     if(state.hideVisited && visited[r.slug]) return false;
     if(state.savedOnly && !savedSet[r.slug]) return false;
     if(!inCat(r, state.cat)) return false;
@@ -774,6 +830,12 @@ function filtered(){
     if(q && r._hay.indexOf(q)===-1) return false;
     return true;
   });
+  if(state.near && nearPos){
+    list=list.filter(function(r){ return r._dist!=null && (state.nearRadius==='nearest' || r._dist<=+state.nearRadius); });
+    list.sort(function(a,b){ return (a._dist-b._dist) || (a.name<b.name?-1:1); });
+    if(state.nearRadius==='nearest') list=list.slice(0,50);
+  }
+  return list;
 }
 function facetTowns(){
   var q=normName(state.q), counts={};
@@ -856,6 +918,7 @@ function activeFilterCount(){
   if(state.q) n++;
   if(state.hideVisited) n++;
   if(state.savedOnly) n++;
+  if(state.near) n++;
   return n;
 }
 function renderFilterSummary(){
@@ -878,6 +941,7 @@ function renderFilterSummary(){
   if(state.q) parts.push('\u201C' + state.q + '\u201D');
   if(state.hideVisited) parts.push('Visited hidden');
   if(state.savedOnly) parts.push('\u2605 Saved');
+  if(state.near) parts.push('Near me \u00B7 '+nearRadiusLabel());
   t.textContent = parts.join(' \u00B7 ');
   var n = activeFilterCount();
   if(badge){ badge.hidden = n === 0; badge.textContent = n; }
@@ -1070,6 +1134,7 @@ function fmtCoord(v){ return String(Math.round(v*100000)/100000); }
 function renderDetailInfo(r){
   var rowsHtml='';
   if(r.address) rowsHtml+=infoRow('Address','<a href="'+esc(mapsURL(r))+'" target="_blank" rel="noopener">'+esc(r.address)+'</a><span class="info-sub">Tap to open in '+MAP_LABELS[getMapPref()]+'</span>');
+  if(state.near && nearPos && r._dist!=null) rowsHtml+=infoRow('Distance', fmtDist(r._dist)+' mi from your current location');
   if(r.latitude!=null && r.longitude!=null) rowsHtml+=infoRow('Coordinates','<a href="'+esc(mapsURL(r))+'" target="_blank" rel="noopener">'+fmtCoord(r.latitude)+', '+fmtCoord(r.longitude)+'</a><span class="info-sub">Tap to view this spot in '+MAP_LABELS[getMapPref()]+'</span>');
   if(r.phone){
     var digits=r.phone.replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
@@ -1106,7 +1171,7 @@ function cardHTML(r){
     h+='</figure>';
   }
   h+='<div class="cardbody">';
-  h+='<div class="meta"><span>'+esc(CAT_LABEL[r._cat])+'</span>'+(eventsLoaded && evs.length?'<span class="evcount">'+evs.length+' upcoming event'+(evs.length>1?'s':'')+'</span>':'')+'</div>';
+  h+='<div class="meta"><span>'+esc(CAT_LABEL[r._cat])+'</span>'+(state.near && nearPos && r._dist!=null?'<span class="dist">\uD83D\uDCCD '+fmtDist(r._dist)+' mi</span>':'')+(eventsLoaded && evs.length?'<span class="evcount">'+evs.length+' upcoming event'+(evs.length>1?'s':'')+'</span>':'')+'</div>';
   h+='<h3 class="card-title-link" data-goto="'+esc(r.slug)+'" tabindex="0" role="link">'+esc(r.name)+'</h3>';
   var area=[r.city, r.region].filter(Boolean).join(' · ');
   if(area) h+='<p class="area">'+esc(area)+'</p>';
@@ -1573,6 +1638,14 @@ var savedOnlyBtn=$('saved-only');
 if(savedOnlyBtn){ savedOnlyBtn.addEventListener('click', function(){
   state.savedOnly=!state.savedOnly; saveState(); savedOnlyBtn.setAttribute('aria-pressed', state.savedOnly?'true':'false'); renderPills(); renderGrid(true); scrollToResults();
 }); }
+var nearBtn=$('near-me');
+if(nearBtn){ nearBtn.addEventListener('click', function(){
+  if(state.near){ setNearOff(); showNearMsg(''); } else { requestNear(true); }
+}); }
+document.querySelectorAll('[data-near-radius]').forEach(function(x){
+  x.addEventListener('click', function(){ state.nearRadius=x.getAttribute('data-near-radius'); saveState(); updateNearUI(); renderGrid(true); });
+});
+updateNearUI();
 var detailSaveBtn=$('detail-save');
 if(detailSaveBtn){ detailSaveBtn.addEventListener('click', function(){
   if(!currentDetail) return;
@@ -1697,6 +1770,11 @@ function ingestLocations(all){
   loadEvents().then(applyEvents).catch(function(){ eventsLoaded=true; });
   loadGalleryExtras().catch(function(){});
   loadLongDescriptions().catch(function(){});
+  /* Near me was on when the page last closed (or a self-update reload
+     landed here): re-acquire silently — with permission already granted
+     the browser answers without a prompt; if it refuses, requestNear's
+     error path turns Near off cleanly and the list stays normal. */
+  if(state.near && !nearPos) requestNear(false);
 }
 function bootLoadError(){
   grid.innerHTML='<p class="empty">Couldn’t reach the locations database just now — please reload to try again.</p>';
@@ -1715,7 +1793,7 @@ loadLocations().then(ingestLocations).catch(bootLoadError);
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612121823';
+var BUILD = '202612121844';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
