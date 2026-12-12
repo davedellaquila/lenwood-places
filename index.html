@@ -936,8 +936,8 @@ function renderFilterSummary(){
   /* One geography segment only (Dave, Dec 6, 2026): the panel names
      the geography mode in use — Counties mode shows the county value,
      Towns mode the town value — never both at once. */
-  if(state.geoMode === 'counties') parts.push(state.county ? state.county : 'All Counties');
-  else parts.push(state.town ? state.town : 'All Towns');
+  if(state.geoMode === 'counties'){ parts.push(state.county ? state.county : 'All Counties'); if(state.town) parts.push(state.town); }
+  else { parts.push(state.town ? state.town : 'All Towns'); if(state.county) parts.push(state.county); }
   if(state.q) parts.push('\u201C' + state.q + '\u201D');
   if(state.hideVisited) parts.push('Visited hidden');
   if(state.savedOnly) parts.push('\u2605 Saved');
@@ -1051,12 +1051,14 @@ function renderCountyPills(){
   var counts=facetCounties();
   if(state.county && !counts[state.county]){ state.county=''; saveState(); }
   var names=Object.keys(counts).sort();
-  var html=geoToggleHTML()+'<button type="button" data-county="" class="'+(state.county===''?'active':'')+'" aria-pressed="'+(state.county==='')+'">All counties</button>';
+  var html=geoToggleHTML()+(state.town ? '<button type="button" data-town-clear="1" class="countychip" title="Clear the town filter">'+esc(state.town)+' \u2715</button>' : '')+'<button type="button" data-county="" class="'+(state.county===''?'active':'')+'" aria-pressed="'+(state.county==='')+'">All counties</button>';
   names.forEach(function(cn){
     html+='<button type="button" data-county="'+esc(cn)+'" class="'+(state.county===cn?'active':'')+'" aria-pressed="'+(state.county===cn)+'">'+esc(cn)+' ('+counts[cn]+')</button>';
   });
   townsEl.innerHTML=html;
   wireGeoToggle();
+  var tc=townsEl.querySelector('button[data-town-clear]');
+  if(tc) tc.addEventListener('click', function(){ state.town=''; townsOpen=false; state.shown=PAGE; saveState(); renderTowns(); renderGrid(true); scrollToResults(); });
   townsEl.querySelectorAll('button[data-county]').forEach(function(b){
     b.addEventListener('click', function(){
       var v=b.getAttribute('data-county');
@@ -1793,7 +1795,7 @@ loadLocations().then(ingestLocations).catch(bootLoadError);
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612121844';
+var BUILD = '202612122249';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
