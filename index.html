@@ -398,6 +398,7 @@ var CATS = [
   {id:'overlooks', label:'Scenic overlooks'},
   {id:'pullouts', label:'Marked pullouts'},
   {id:'lakes', label:'Lakes'},
+  {id:'waterfalls', label:'Waterfalls'},
   {id:'poi', label:'Points of interest'}
 ];
 var CAT_LABEL = {marker:'Historical marker', winery:'Winery & vineyard', food:'Food, drink & stays', sight:'Sights & viewpoints', road:'Road'};
@@ -483,6 +484,11 @@ function isPullout(r){
    records join by slug when a sweep verifies the lake itself is the place. */
 var LAKE_SLUGS = { 'don-pedro-lake': 1, 'jenkinson-lake': 1, 'lake-tahoe': 1, 'mosquito-lakes': 1, 'the-story-under-the-lake': 1 , 'bear-river-reservoir': 1, 'lake-isabella': 1, 'union-valley-reservoir': 1, 'ice-house-reservoir': 1, 'loon-lake': 1, 'caples-lake': 1, 'silver-lake': 1, 'pardee-reservoir': 1, 'camanche-reservoir': 1, 'calero-reservoir': 1, 'lexington-reservoir': 1, 'uvas-reservoir': 1, 'chesbro-reservoir': 1, 'folsom-lake': 1, 'pinecrest-lake': 1, 'spicer-meadow-reservoir': 1, 'lake-alpine': 1, 'tulloch-reservoir': 1, 'new-hogan-lake': 1, 'lake-amador': 1, 'scotts-flat-reservoir': 1, 'rollins-reservoir': 1, 'lake-clementine': 1, 'englebright-lake': 1, 'new-bullards-bar-reservoir': 1, 'beardsley-reservoir': 1, 'cherry-lake': 1, 'french-meadows-reservoir': 1, 'clear-lake': 1, 'lake-berryessa': 1, 'echo-lake': 1, 'anderson-reservoir': 1, 'coyote-lake': 1, 'stevens-creek-reservoir': 1 };
 function isLake(r){ return !!LAKE_SLUGS[r.slug]; }
+/* Waterfalls (Dave, Dec 12, 2026): a sights-side pill for waterfall places —
+   the falls themselves and the viewpoints for them. Verified slug set,
+   LAKE_SLUGS style; kept identical to the Gold Country page's set. */
+var WATERFALL_SLUGS = { 'leavitt-falls-vista-point': 1, 'disappearing-waterfalls': 1, 'trails-and-waterfalls': 1, 'waterfalls-of-yosemite-valley': 1 };
+function isWaterfall(r){ return !!WATERFALL_SLUGS[r.slug]; }
 /* BBQ (Dave, Dec 6, 2026): a food-side pill for barbecue-identity places —
    restaurants whose identity is smoked meat, verified by the Gold Country
    BBQ sweep (Dec 6, 2026). Name/description signals overmatch (every diner
@@ -539,6 +545,7 @@ var TAGFNS = {
   overlooks: isOverlook,
   pullouts: isPullout,
   lakes: isLake,
+  waterfalls: isWaterfall,
   other: function(r){
     if(r._cat!=='food') return false;
     for(var t in TAGS){ if(TAGS[t][r.slug]) return false; }
@@ -782,7 +789,7 @@ function facetTowns(){
   return counts;
 }
 function renderPills(){
-  var counts={all:0, marker:0, winery:0, food:0, sight:0, road:0, burger:0, pizza:0, saloon:0, roadhouse:0, chinese:0, asian:0, italian:0, steakhouse:0, bbq:0, sandwiches:0, poi:0, other:0, overlooks:0, pullouts:0, lakes:0};
+  var counts={all:0, marker:0, winery:0, food:0, sight:0, road:0, burger:0, pizza:0, saloon:0, roadhouse:0, chinese:0, asian:0, italian:0, steakhouse:0, bbq:0, sandwiches:0, poi:0, other:0, overlooks:0, pullouts:0, lakes:0, waterfalls:0};
   rows.forEach(function(r){ if(state.hideVisited && visited[r.slug]) return; if(state.savedOnly && !savedSet[r.slug]) return; counts.all++; counts[r._cat]++; for(var t in TAGS){ if(TAGS[t][r.slug]) counts[t]++; } for(var f in TAGFNS){ if(TAGFNS[f](r)) counts[f]++; } });
   if(state.cat!=='all' && !counts[state.cat]){ state.cat='all'; saveState(); }
   var html='';
