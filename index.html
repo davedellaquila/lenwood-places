@@ -638,6 +638,7 @@ function requestNear(scroll){
   showNearMsg('');
   navigator.geolocation.getCurrentPosition(function(pos){
     nearPos={ lat: pos.coords.latitude, lng: pos.coords.longitude };
+    noteFix(nearPos.lat, nearPos.lng);
     computeDistances();
     state.near=true; saveState(); updateNearUI(); renderGrid(true);
     if(scroll) scrollToResults();
@@ -1308,6 +1309,25 @@ function setDetailPhoto(idx){
    verified coordinates get pins — pinless places are counted in the
    caption, never placed. */
 var ovMap=null, ovLayer=null, ovPending=null, ovSig=null, ovInitStarted=false;
+/* Blue dot — the reader's own location on the list map (Dave, Dec 12, 2026):
+   shown whenever the page holds a granted fix. It never prompts by itself:
+   the only permission ask is the Near me tap. When permission is already
+   granted, a silent fix is fetched so the dot can appear on its own. */
+var userPos=null, ovDotLayer=null;
+function addDotMarkers(parent){
+  if(!userPos || !window.L) return;
+  L.circleMarker([userPos.lat, userPos.lng], {radius:14, color:'rgba(47,124,246,0)', weight:0, fillColor:'#2f7cf6', fillOpacity:0.18, interactive:false}).addTo(parent);
+  L.circleMarker([userPos.lat, userPos.lng], {radius:7, color:'#ffffff', weight:2.5, fillColor:'#2f7cf6', fillOpacity:1, interactive:false}).addTo(parent);
+}
+function paintDot(layer){ if(!layer) return; layer.clearLayers(); addDotMarkers(layer); }
+function noteFix(lat, lng){ userPos={lat:lat, lng:lng}; paintDot(ovDotLayer); }
+function maybeFetchFixForDot(){
+  if(userPos || !navigator.geolocation) return;
+  function go(){ navigator.geolocation.getCurrentPosition(function(p){ noteFix(p.coords.latitude, p.coords.longitude); }, function(){}, {enableHighAccuracy:false, timeout:10000, maximumAge:300000}); }
+  if(navigator.permissions && navigator.permissions.query){
+    navigator.permissions.query({name:'geolocation'}).then(function(st){ if(st.state==='granted') go(); }).catch(function(){});
+  }
+}
 function syncOverviewMap(list){
   var pinned=0, sig=[];
   list.forEach(function(r){ if(r.latitude!=null && r.longitude!=null){ pinned++; sig.push(r.slug); } });
@@ -1336,6 +1356,7 @@ function initOverviewMap(){
     window.__ovMap=ovMap;
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(ovMap);
     ovLayer=L.layerGroup().addTo(ovMap);
+    ovDotLayer=L.layerGroup().addTo(ovMap); paintDot(ovDotLayer);
     paintOverviewMap();
     setTimeout(function(){ if(ovMap) ovMap.invalidateSize(); }, 80);
   }).catch(function(){ var cap=$('ovmap-cap'); if(cap) cap.textContent='The map could not be loaded \u2014 the list above is complete.'; });
@@ -1442,6 +1463,7 @@ function openOverviewViewer(){
     m.bindPopup('<b>'+esc(r.name)+'</b>'+(r.city ? '<br>'+esc(r.city) : '')+'<br><a href="#/place/'+encodeURIComponent(r.slug)+'">View details &rarr;</a>');
     m.addTo(fsMap);
   });
+  addDotMarkers(fsMap);
   if(pts.length===1) fsMap.setView(pts[0], 13, {animate:false});
   else if(pts.length>1) fsMap.fitBounds(L.latLngBounds(pts), {padding:[26,26], maxZoom:14, animate:false});
   setTimeout(function(){ if(fsMap) fsMap.invalidateSize(); }, 80);
@@ -1777,6 +1799,7 @@ function ingestLocations(all){
      the browser answers without a prompt; if it refuses, requestNear's
      error path turns Near off cleanly and the list stays normal. */
   if(state.near && !nearPos) requestNear(false);
+  maybeFetchFixForDot();
 }
 function bootLoadError(){
   grid.innerHTML='<p class="empty">Couldn’t reach the locations database just now — please reload to try again.</p>';
@@ -1795,7 +1818,7 @@ loadLocations().then(ingestLocations).catch(bootLoadError);
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612122249';
+var BUILD = '202612122256';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
