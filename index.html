@@ -512,7 +512,7 @@ function isWaterfall(r){ return !!WATERFALL_SLUGS[r.slug]; }
    with ribs on the menu), so the pill is a verified slug set, LAKE_SLUGS
    style. New BBQ records join by slug when a sweep verifies the place is
    a BBQ joint in its own right. */
-var BBQ_SLUGS = { 'poor-reds-bar-b-q': 1, 'hog-wild-bar-b-que': 1, 'sierra-grill-smokehouse': 1, 'smoked-at-the-owl': 1, 'zalt-and-co-the-pit-stop': 1, 'mean-lews-bbq': 1, 'back-forty-texas-bbq': 1, 'terris-country-cuisine': 1, 'black-dog-bbq': 1, 'bbq-express': 1, 'griffs-bbq-and-grill': 1, 'fastys-bbq-joint': 1, 'smokin-oak-bbq': 1, 'smokey-pit-barbeque': 1, 'rub-n-butts-bbq': 1, 'hops-and-hogs-country-smokehouse': 1 };
+var BBQ_SLUGS = { 'poor-reds-bar-b-q': 1, 'hog-wild-bar-b-que': 1, 'sierra-grill-smokehouse': 1, 'smoked-at-the-owl': 1, 'zalt-and-co-the-pit-stop': 1, 'mean-lews-bbq': 1, 'back-forty-texas-bbq': 1, 'terris-country-cuisine': 1, 'black-dog-bbq': 1, 'bbq-express': 1, 'griffs-bbq-and-grill': 1, 'fastys-bbq-joint': 1, 'smokin-oak-bbq': 1, 'smokey-pit-barbeque': 1, 'rub-n-butts-bbq': 1, 'hops-and-hogs-country-smokehouse': 1, 'daddys-house-of-ribs': 1 };
 function isBBQ(r){ return !!BBQ_SLUGS[r.slug]; }
 /* Sandwiches (Dave, Dec 6, 2026): a food-side pill for sandwich-identity
    places — sandwich shops, panini grills and delis known for their
@@ -1927,7 +1927,7 @@ if(cacheBooted){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612130646';
+var BUILD = '202612131716';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
