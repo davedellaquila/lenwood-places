@@ -279,9 +279,9 @@ html{overscroll-behavior-y:none}
       <span class="filtersum-cta">Filters <span class="filtersum-n" id="filtersum-n" hidden>0</span> <span aria-hidden="true">&#9652;</span></span>
     </button>
     <div class="search-wrap"><input class="search" id="q" type="search" placeholder="Search places — try “winery”, “Los Gatos”, “burger”…" aria-label="Search places"><button type="button" class="search-clear" id="q-clear" aria-label="Clear search" title="Clear search" hidden>&#10005;</button></div>
-    <div class="filters" id="pills" role="group" aria-label="Filter by kind of place"></div>
     <div class="filters regions" id="regions" role="group" aria-label="Filter wineries by region" hidden></div>
     <div class="filters towns" id="towns" role="group" aria-label="Filter by town"></div>
+    <div class="filters" id="pills" role="group" aria-label="Filter by kind of place"></div>
     <div class="filters mappref" role="group" aria-label="Preferred map app"><span class="mappref-label">Maps:</span><button type="button" data-mappref="google">Google Maps</button><button type="button" data-mappref="apple">Apple Maps</button><button type="button" data-mappref="osm">OpenStreetMap</button></div>
     <div class="visitedbar" id="visitedbar"><strong id="visited-count">Visited 0 of 0</strong><div class="visited-progress-track"><div class="visited-progress-fill" id="visited-fill"></div></div><button type="button" class="hidevisited" id="hide-visited" aria-pressed="false">Hide visited</button><button type="button" class="savfilter" id="saved-only" aria-pressed="false">★ Saved</button><button type="button" class="nearfilter" id="near-me" aria-pressed="false">📍 Near me</button></div>
     <div class="nearbar" id="nearbar" hidden><span class="nearbar-label">Within:</span><button type="button" data-near-radius="5">5 mi</button><button type="button" data-near-radius="10">10 mi</button><button type="button" data-near-radius="25">25 mi</button><button type="button" data-near-radius="50">50 mi</button><button type="button" data-near-radius="nearest">Nearest 50</button></div>
@@ -1891,7 +1891,7 @@ if(cacheBooted){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612130517';
+var BUILD = '202612130518';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
