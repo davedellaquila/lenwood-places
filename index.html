@@ -105,6 +105,8 @@ h1{font-family:Georgia,serif;font-size:clamp(38px,6vw,64px);line-height:.95;marg
 .filters.regions[hidden]{display:none}
 .filters button{min-height:38px;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer;font-size:13.5px}
 .filters button.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.filters button.zero{opacity:.55}
+.filters button.zero.active{opacity:1}
 /* Pill groups (Dave, Nov 29, 2026): three whisper tints so the eye can tell the groups apart — categories neutral base, towns warm gray, map-app pale green-blue (the Visited bar family). Selected state stays the dark ink pill in every group. */
 #pills button:not(.active){background:var(--chip)}
 .towns button:not(.active){background:var(--town)}
@@ -1064,7 +1066,7 @@ function renderCountyPills(){
   names.sort();
   var html=geoToggleHTML()+(state.town ? '<button type="button" data-town-clear="1" class="countychip" title="Clear the town filter">'+esc(state.town)+' \u2715</button>' : '')+'<button type="button" data-county="" class="'+(state.county===''?'active':'')+'" aria-pressed="'+(state.county==='')+'">All counties</button>';
   names.forEach(function(cn){
-    html+='<button type="button" data-county="'+esc(cn)+'" class="'+(state.county===cn?'active':'')+'" aria-pressed="'+(state.county===cn)+'">'+esc(cn)+' ('+(counts[cn]||0)+')</button>';
+    html+='<button type="button" data-county="'+esc(cn)+'" class="'+(state.county===cn?'active':((counts[cn]||0)===0?'zero':''))+'" aria-pressed="'+(state.county===cn)+'">'+esc(cn)+' ('+(counts[cn]||0)+')</button>';
   });
   townsEl.innerHTML=html;
   wireGeoToggle();
@@ -1104,7 +1106,7 @@ function renderTowns(){
   }
   var html=geoToggleHTML()+(state.county ? '<button type="button" data-county-clear="1" class="countychip" title="Clear the county filter">'+esc(state.county)+' \u2715</button>' : '')+'<button type="button" data-town="" class="'+(state.town===''?'active':'')+'" aria-pressed="'+(state.town==='')+'">All towns</button>';
   shown.forEach(function(t){
-    html+='<button type="button" data-town="'+esc(t)+'" class="'+(state.town===t?'active':'')+'" aria-pressed="'+(state.town===t)+'">'+esc(t)+' ('+counts[t]+')</button>';
+    html+='<button type="button" data-town="'+esc(t)+'" class="'+(state.town===t?'active':(counts[t]===0?'zero':''))+'" aria-pressed="'+(state.town===t)+'">'+esc(t)+' ('+counts[t]+')</button>';
   });
   if(toggleLabel){
     html+='<button type="button" data-towns-toggle="1" class="towns-toggle" aria-expanded="'+townsOpen+'">'+toggleLabel+'</button>';
@@ -1912,7 +1914,7 @@ if(cacheBooted){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612130550';
+var BUILD = '202612130552';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
