@@ -395,28 +395,28 @@ function categoryOf(r){
 }
 var CATS = [
   {id:'all',   label:'All places'},
-  {id:'marker',label:'Historical markers'},
-  {id:'winery',label:'Wineries & vineyards'},
-  {id:'food',  label:'Food, drink & stays'},
-  {id:'burger',label:'Burger joints'},
-  {id:'pizza', label:'Pizza joints'},
-  {id:'saloon',label:'Saloons'},
-  {id:'roadhouse', label:'Roadhouses'},
-  {id:'chinese', label:'Chinese'},
   {id:'asian', label:'Asian'},
-  {id:'italian', label:'Italian'},
-  {id:'steakhouse', label:'Steakhouse'},
   {id:'bbq', label:'BBQ'},
-  {id:'sandwiches', label:'Sandwiches'},
-  {id:'other', label:'Other'},
-  {id:'sight', label:'Sights & viewpoints'},
-  {id:'road',  label:'Roads'},
-  {id:'overlooks', label:'Scenic overlooks'},
-  {id:'pullouts', label:'Marked pullouts'},
-  {id:'lakes', label:'Lakes'},
-  {id:'waterfalls', label:'Waterfalls'},
   {id:'breweries', label:'Breweries'},
-  {id:'poi', label:'Points of interest'}
+  {id:'burger',label:'Burger joints'},
+  {id:'chinese', label:'Chinese'},
+  {id:'food',  label:'Food, drink & stays'},
+  {id:'marker',label:'Historical markers'},
+  {id:'italian', label:'Italian'},
+  {id:'lakes', label:'Lakes'},
+  {id:'pullouts', label:'Marked pullouts'},
+  {id:'other', label:'Other'},
+  {id:'pizza', label:'Pizza joints'},
+  {id:'poi', label:'Points of interest'},
+  {id:'roadhouse', label:'Roadhouses'},
+  {id:'road',  label:'Roads'},
+  {id:'saloon',label:'Saloons'},
+  {id:'sandwiches', label:'Sandwiches'},
+  {id:'overlooks', label:'Scenic overlooks'},
+  {id:'sight', label:'Sights & viewpoints'},
+  {id:'steakhouse', label:'Steakhouse'},
+  {id:'waterfalls', label:'Waterfalls'},
+  {id:'winery',label:'Wineries & vineyards'}
 ];
 var CAT_LABEL = {marker:'Historical marker', winery:'Winery & vineyard', food:'Food, drink & stays', sight:'Sights & viewpoints', road:'Road'};
 var TAGS = {
@@ -1927,7 +1927,7 @@ if(cacheBooted){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612130621';
+var BUILD = '202612130646';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
