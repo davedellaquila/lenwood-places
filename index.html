@@ -1745,7 +1745,7 @@ window.addEventListener('resize', (function(){ var t; return function(){ clearTi
   window.addEventListener('touchcancel', reset, {capture:true});
 })();
 function refreshPlaces(){
-  return loadLocations().then(function(all){ ingestLocations(all); }).catch(function(){});
+  return loadLocations().then(function(all){ writeFeedCache(all); ingestLocations(all); }).catch(function(){});
 }
 
 /* ---------- boot: route first, then data ---------- */
@@ -1811,7 +1811,44 @@ function bootLoadError(){
   grid.innerHTML='<p class="empty">Couldn’t reach the locations database just now — please reload to try again.</p>';
   countEl.textContent='';
 }
-loadLocations().then(ingestLocations).catch(bootLoadError);
+/* Feed cache — stale-while-revalidate (Dave, Dec 12, 2026): the locations
+   feed (the slim list projection only, ~1.8 MB — long descriptions and
+   gallery extras were never part of it) is cached in localStorage. A
+   repeat visit renders the pills and list from the cache immediately,
+   then the fresh feed is compared and swapped in only if it changed,
+   preserving scroll. The cache is data-only: the self-update check still
+   governs the page code, and the key carries a schema version so a future
+   format change invalidates by key. Pull-to-refresh takes the network
+   path above, so a pull also refreshes the cache. A quota or parse
+   failure anywhere falls back to plain network behavior. */
+var FEED_CACHE_KEY='gcloc.feed.v1';
+function readFeedCache(){
+  try{
+    var raw=localStorage.getItem(FEED_CACHE_KEY);
+    if(!raw) return null;
+    var rows=JSON.parse(raw);
+    return (rows && rows.length) ? { sig: raw, rows: rows } : null;
+  }catch(e){ return null; }
+}
+function writeFeedCache(all){
+  try{ localStorage.setItem(FEED_CACHE_KEY, JSON.stringify(all)); }catch(e){}
+}
+var cachedFeed=readFeedCache(), cacheBooted=false;
+if(cachedFeed){
+  try{ ingestLocations(cachedFeed.rows); cacheBooted=true; }catch(e){ cacheBooted=false; }
+}
+if(cacheBooted){
+  loadLocations().then(function(all){
+    writeFeedCache(all);
+    if(JSON.stringify(all)!==cachedFeed.sig){
+      var y=window.scrollY||0, detailOpen=!!(detailView && !detailView.hidden);
+      ingestLocations(all);
+      if(!detailOpen && (window.scrollY||0)!==y) window.scrollTo(0, y);
+    }
+  }).catch(function(){});
+} else {
+  loadLocations().then(function(all){ writeFeedCache(all); ingestLocations(all); }).catch(bootLoadError);
+}
 
 /* Self-update check (Dave, Dec 6, 2026 — inherited behavior on every database
    page, alongside pull-to-refresh): iOS home-screen apps have no working
@@ -1824,7 +1861,7 @@ loadLocations().then(ingestLocations).catch(bootLoadError);
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612122305';
+var BUILD = '202612130129';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
