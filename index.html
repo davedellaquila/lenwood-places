@@ -415,6 +415,7 @@ var CATS = [
   {id:'pullouts', label:'Marked pullouts'},
   {id:'lakes', label:'Lakes'},
   {id:'waterfalls', label:'Waterfalls'},
+  {id:'breweries', label:'Breweries'},
   {id:'poi', label:'Points of interest'}
 ];
 var CAT_LABEL = {marker:'Historical marker', winery:'Winery & vineyard', food:'Food, drink & stays', sight:'Sights & viewpoints', road:'Road'};
@@ -521,6 +522,17 @@ function isBBQ(r){ return !!BBQ_SLUGS[r.slug]; }
    not its identity, so it is deliberately NOT in BBQ_SLUGS. */
 var SANDWICH_SLUGS = { 'crazy-eddies-panini-grill': 1, 'pickled-porch-cafe': 1, 'bertucellis-la-villa-delicatessen': 1 };
 function isSandwich(r){ return !!SANDWICH_SLUGS[r.slug]; }
+/* Breweries (Dave, Dec 12, 2026): a food-side pill for places that brew
+   their own beer — brewpubs, microbreweries and brewery taprooms, verified
+   by the Gold Country brewery sweep (Dec 12, 2026). Pour-only bars and
+   saloons stay out, however good their tap list; wineries that also brew
+   (Gold Hill, Holly's Hill) are in. Second locations of a listed brewery
+   (its own branded taprooms) are in as their own places. Historic brewery
+   markers are plaques, not breweries, and stay out. Name/description
+   signals overmatch, so the pill is a verified slug set, BBQ_SLUGS style.
+   New brewery records join by slug when a sweep verifies the place. */
+var BREWERY_SLUGS = { '1849-brewing-company': 1, '1850-restaurant-and-brewery': 1, 'alibi-ale-works-truckee': 1, 'amador-brewing-company': 1, 'around-the-horn-box-factory': 1, 'around-the-horn-brewing-company': 1, 'auburn-alehouse': 1, 'barmhaus-brewing-co': 1, 'bear-belly-brewing-company': 1, 'bear-tent-brewing-co': 1, 'bigwood-brew-works': 1, 'boring-rose-brewing-co': 1, 'cold-water-brewery-and-grill': 1, 'cool-beerwerks': 1, 'crooked-lane-brewing-co': 1, 'donner-creek-brewing': 1, 'dueling-dogs-brewing-co': 1, 'el-dorado-brewing-company': 1, 'fiftyfifty-brewing-co': 1, 'fowler-ranch-farm-brewery': 1, 'geartooth-alewerks': 1, 'goathouse-brewing-co': 1, 'gold-hill-vineyard-and-brewery': 1, 'granite-bay-brewing-company': 1, 'grass-valley-brewing-company': 1, 'high-hand-brewing-company': 1, 'hillenbrand-farmhaus-brewery': 1, 'hoist-house-by-amador-brewing': 1, 'hollys-hill-vineyards-and-brewery': 1, 'hwy-50-brewery': 1, 'jack-russell-farm-brewery': 1, 'kathrins-biergarten': 1, 'knee-deep-brewing-co': 1, 'libation-lodge': 1, 'loomis-basin-brewing-co': 1, 'mindscape-fermentations': 1, 'moirae-brewing-company': 1, 'moksa-brewing-co': 1, 'moonraker-brewing-co': 1, 'moonraker-millhouse': 1, 'rebellion-brewing-co': 1, 'shred-beer-company': 1, 'sidellis-lake-tahoe-brewery': 1, 'slice-beer-co': 1, 'slice-beer-co-roseville': 1, 'snowshoe-brewing-company': 1, 'solid-ground-brewing': 1, 'south-lake-brewing-company': 1, 'south-of-north-brewing-co': 1, 'southern-mines-brewing-co': 1, 'stateline-brewery-and-restaurant': 1, 'tahoe-brew-house': 1, 'tahoe-national-brewing-co': 1, 'the-monks-cellar': 1, 'thirsty-barrel-brewing': 1, 'three-forks-bakery-and-brewing': 1, 'truckee-brewing-company': 1, 'truckee-brewing-company-restaurant': 1, 'two-ass-brewing-company': 1 };
+function isBrewery(r){ return !!BREWERY_SLUGS[r.slug]; }
 /* Points of interest (Dave, Dec 6, 2026): sights and landmarks that aren't
    businesses — places you go to SEE: viewpoints, historic structures and
    machinery, notable natural features, and marker sites with a real
@@ -556,6 +568,7 @@ var TAGFNS = {
   italian: isItalian,
   steakhouse: isSteakhouse,
   bbq: isBBQ,
+  breweries: isBrewery,
   sandwiches: isSandwich,
   poi: isPOI,
   overlooks: isOverlook,
@@ -565,7 +578,7 @@ var TAGFNS = {
   other: function(r){
     if(r._cat!=='food') return false;
     for(var t in TAGS){ if(TAGS[t][r.slug]) return false; }
-    return !isChinese(r) && !isAsian(r) && !isItalian(r) && !isSteakhouse(r) && !isBBQ(r) && !isSandwich(r);
+    return !isChinese(r) && !isAsian(r) && !isItalian(r) && !isSteakhouse(r) && !isBBQ(r) && !isSandwich(r) && !isBrewery(r);
   }
 };
 function inCat(r, cat){
@@ -864,7 +877,7 @@ function facetTowns(){
   return counts;
 }
 function renderPills(){
-  var counts={all:0, marker:0, winery:0, food:0, sight:0, road:0, burger:0, pizza:0, saloon:0, roadhouse:0, chinese:0, asian:0, italian:0, steakhouse:0, bbq:0, sandwiches:0, poi:0, other:0, overlooks:0, pullouts:0, lakes:0, waterfalls:0};
+  var counts={all:0, marker:0, winery:0, food:0, sight:0, road:0, burger:0, pizza:0, saloon:0, roadhouse:0, chinese:0, asian:0, italian:0, steakhouse:0, bbq:0, sandwiches:0, poi:0, other:0, overlooks:0, pullouts:0, lakes:0, waterfalls:0, breweries:0};
   rows.forEach(function(r){ if(!passesExcept(r, 'cat')) return; counts.all++; counts[r._cat]++; for(var t in TAGS){ if(TAGS[t][r.slug]) counts[t]++; } for(var f in TAGFNS){ if(TAGFNS[f](r)) counts[f]++; } });
   if(state.cat!=='all' && !counts[state.cat]){ state.cat='all'; saveState(); }
   var html='';
@@ -1914,7 +1927,7 @@ if(cacheBooted){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612130552';
+var BUILD = '202612130621';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
