@@ -117,6 +117,9 @@ h1{font-family:Georgia,serif;font-size:clamp(38px,6vw,64px);line-height:.95;marg
    or the photo viewer. */
 .ptr{position:fixed;top:10px;left:50%;transform:translate(-50%,-64px);z-index:95;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-family:Inter,system-ui,sans-serif;font-size:13.5px;font-weight:700;box-shadow:var(--shadow);opacity:0;transition:transform .18s ease,opacity .18s ease;pointer-events:none;white-space:nowrap}
 .ptr.show{opacity:1}
+.ptr-spin{display:none;width:11px;height:11px;margin-right:7px;border:2px solid var(--line);border-top-color:var(--rust);border-radius:50%;vertical-align:-1px;animation:ptrspin .7s linear infinite}
+.ptr.busy .ptr-spin{display:inline-block}
+@keyframes ptrspin{to{transform:rotate(360deg)}}
 
 .filters button:focus-visible,.search:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .towns{margin-top:8px}
@@ -352,7 +355,7 @@ html{overscroll-behavior-y:none}
 </div>
 
 <script async src="https://visitor-counter.dave-5d7.workers.dev/beacon.js" data-site="lenwood-places"></script>
-<div id="ptr" class="ptr" aria-hidden="true"><span id="ptr-label">Pull to refresh</span></div>
+<div id="ptr" class="ptr" aria-hidden="true"><span class="ptr-spin" aria-hidden="true"></span><span id="ptr-label">Pull to refresh</span></div>
 <script>
 (function(){
 "use strict";
@@ -1778,7 +1781,7 @@ window.addEventListener('resize', (function(){ var t; return function(){ clearTi
   var ptr=$('ptr'), label=$('ptr-label'), startY=null, pulling=false, busy=false, THRESH=72, touchId=null;
   function atTop(){ return (window.scrollY||document.documentElement.scrollTop||0)<=0; }
   function canPull(){ return !busy && dataReady && !currentDetail && viewer.hidden; }
-  function hide(){ ptr.classList.remove('show'); ptr.style.transform=''; }
+  function hide(){ ptr.classList.remove('show'); ptr.classList.remove('busy'); ptr.style.transform=''; }
   function reset(){ pulling=false; startY=null; touchId=null; ptr._ready=false; if(!busy) hide(); }
   window.addEventListener('touchstart', function(e){
     if(touchId!==null || !canPull()) return;
@@ -1804,7 +1807,7 @@ window.addEventListener('resize', (function(){ var t; return function(){ clearTi
     if(!ready || !canPull()){ hide(); return; }
     busy=true;
     label.textContent='Refreshing\u2026';
-    ptr.classList.add('show'); ptr.style.transform='translate(-50%,0)';
+    ptr.classList.add('show'); ptr.classList.add('busy'); ptr.style.transform='translate(-50%,0)';
     refreshPlaces().then(function(){ busy=false; hide(); label.textContent='Pull to refresh'; });
   }
   window.addEventListener('touchend', endTouch, {capture:true});
@@ -1927,7 +1930,7 @@ if(cacheBooted){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612131722';
+var BUILD = '202612131724';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
