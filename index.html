@@ -1364,6 +1364,15 @@ function maybeFetchFixForDot(){
   }
 }
 function syncOverviewMap(list){
+  /* Empty result set: no map at all (Dave, Dec 12, 2026) — the empty-state
+     message and its escape buttons carry the view; the map returns with
+     the first non-empty result set. */
+  var wrap=$('ovmap-wrap');
+  if(wrap){
+    var hideMap=!list.length;
+    if(hideMap){ wrap.style.display='none'; }
+    else if(wrap.style.display==='none'){ wrap.style.display=''; if(ovMap){ setTimeout(function(){ try{ ovMap.invalidateSize(); }catch(e){} }, 60); } }
+  }
   var pinned=0, sig=[];
   list.forEach(function(r){ if(r.latitude!=null && r.longitude!=null){ pinned++; sig.push(r.slug); } });
   var cap=$('ovmap-cap');
@@ -1890,7 +1899,7 @@ if(cacheBooted){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612130521';
+var BUILD = '202612130523';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
