@@ -1195,15 +1195,14 @@ function cardHTML(r){
   return h;
 }
 function scrollToResults(){
-  /* Filter-change reset (Dave, Nov 27, 2026): a pill change lands the
-     reader on the FIRST item of the new result set. The filter block
-     stays in the flow (Dec 6, 2026 scroll model); the minimized panel
-     overlays the top edge once the block has scrolled away, so leave
-     room for it above the first card. Search typing and the search
-     clear button deliberately never call this (Dave, Nov 24, 2026). */
+  /* Filter-change reset (Dave, Dec 12, 2026 — supersedes the Nov 27,
+     2026 first-card landing): a filter change returns the reader to the
+     TOP of the page — search box, the full filter stack and the
+     "Showing X of Y" line all visible, first cards just below. Search
+     typing and the search clear button deliberately never call this
+     (Dave, Nov 24, 2026). */
   requestAnimationFrame(function(){ requestAnimationFrame(function(){
-    var y = grid.getBoundingClientRect().top + (window.scrollY || 0) - 68;
-    window.scrollTo(0, Math.max(0, y));
+    window.scrollTo(0, 0);
   }); });
 }
 function lcFirst(t){ return t ? t.charAt(0).toLowerCase()+t.slice(1) : t; }
@@ -1891,7 +1890,7 @@ if(cacheBooted){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612130518';
+var BUILD = '202612130521';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
