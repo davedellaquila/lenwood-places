@@ -1243,7 +1243,18 @@ function renderGrid(reset){
   var photos=rows.filter(function(r){return r.photo_url;}).length;
   countEl.textContent='Showing '+Math.min(state.shown,list.length)+' of '+list.length+' locations'+(list.length!==total?' (filtered from '+total+')':'')+' · '+total+' places in this guide ('+(markers?markers+' markers · ':'')+photos+' with photos)';
   var slice=list.slice(0, state.shown);
-  if(!slice.length){ grid.innerHTML=emptyHTML(); moreBtn.classList.add('hidden'); wireGrid(); wireEmpty(); return; }
+  if(!slice.length){
+    /* Keep the page tall enough for the filter-change scroll reset to
+       reach the search box (Dave, Dec 12, 2026): with no cards, the
+       collapsed geography row and the hidden map can leave the document
+       shorter than the scroll target, so the browser clamps the scroll
+       and strands the reader at the page top instead. */
+    var qTop=qEl.getBoundingClientRect().top+(window.scrollY||0);
+    var gTop=grid.getBoundingClientRect().top+(window.scrollY||0);
+    grid.style.minHeight=Math.max(0, Math.round(qTop+window.innerHeight-gTop))+'px';
+    grid.innerHTML=emptyHTML(); moreBtn.classList.add('hidden'); wireGrid(); wireEmpty(); return;
+  }
+  grid.style.minHeight='';
   var wide = window.innerWidth>760;
   if(wide){
     var a='', b='';
@@ -1901,7 +1912,7 @@ if(cacheBooted){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612130534';
+var BUILD = '202612130550';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
