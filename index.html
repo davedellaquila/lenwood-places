@@ -192,6 +192,13 @@ body.drive .nearbar button{min-height:44px;font-size:15px;padding:8px 16px}
 .more-btn{min-height:44px;padding:11px 22px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;font-size:14.5px;cursor:pointer;box-shadow:var(--shadow)}
 .more-btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .empty{font-family:-apple-system,system-ui,sans-serif;color:var(--muted);text-align:center;padding:34px 10px;font-size:15px}
+
+.loadwrap{grid-column:1/-1;text-align:center;padding:44px 10px;font-family:-apple-system,system-ui,sans-serif;color:var(--muted)}
+.spinner{width:30px;height:30px;margin:0 auto 14px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--rust);animation:loadspin .9s linear infinite}
+@keyframes loadspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spinner{animation-duration:2.4s}}
+.loadmsg{font-size:15px;margin:0}
+.loadsub{font-size:13px;margin:6px 0 0}
 .empty-btns{margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .empty-btn{font-family:-apple-system,system-ui,sans-serif;font-size:14px;font-weight:600;padding:9px 16px;border-radius:999px;border:1px solid var(--rust);background:var(--rust);color:#fff;cursor:pointer}
 .empty-btn[data-empty="nearoff"],.empty-btn[data-empty="clear"]{background:transparent;color:var(--rust)}
@@ -319,7 +326,7 @@ html{overscroll-behavior-y:none}
   </div>
   <section id="drive-feature" class="drive-feature" hidden></section>
   <h2 id="coming-up" class="coming-up" hidden>Coming up</h2>
-  <div class="grid" id="grid"><p class="empty" id="loading">Loading places…</p></div>
+  <div class="grid" id="grid"><div class="loadwrap" id="loading" role="status" aria-live="polite"><div class="spinner" aria-hidden="true"></div><p class="loadmsg">Loading Places…</p><p class="loadsub" id="loadsub"></p></div></div>
   <div class="morewrap"><button class="more-btn hidden" id="more" type="button">Show more places</button></div>
   <p class="drivenote" id="drive-note" hidden>Drive mode is live while this page is open — iOS pauses location updates when the app is in the background, so keep the page up while you roll.</p>
   <section class="ovmap-wrap" id="ovmap-wrap" aria-label="Map of the places in the current view">
@@ -2230,7 +2237,7 @@ function ingestLocations(all){
   maybeFetchFixForDot();
 }
 function bootLoadError(){
-  grid.innerHTML='<p class="empty">Couldn’t reach the locations database just now — please reload to try again.</p>';
+  grid.innerHTML='<div class="empty"><p>Couldn’t reach the locations database just now.</p><p class="empty-btns"><button class="empty-btn" onclick="location.reload()">Tap to retry</button></p></div>';
   countEl.textContent='';
 }
 /* Feed cache — stale-while-revalidate (Dave, Dec 12, 2026): the locations
@@ -2279,6 +2286,15 @@ if(cacheBooted){
   loadLocations().then(function(all){ writeFeedCache(all); ingestLocations(all); }).catch(bootLoadError);
 }
 
+/* Loading-state stall watchdog (Dave, Dec 17, 2026): the first render
+   overwrites #grid, which removes #loading — so if #loading is still
+   there after 20s the feed is stalled, and the loader says so honestly
+   instead of spinning forever. */
+setTimeout(function(){
+  var el=document.getElementById('loading');
+  if(el){ var sub=document.getElementById('loadsub'); if(sub) sub.textContent='Taking longer than usual — check your connection, or pull down to refresh.'; }
+}, 20000);
+
 /* Cmd-F (macOS) / Ctrl-F (Windows) focuses the text filter instead of
    the browser's native find — fleet standing rule (Dave, 2026-12-16). */
 document.addEventListener('keydown', function(e){
@@ -2299,7 +2315,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612180333';
+var BUILD = '202612180455';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
