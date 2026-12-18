@@ -207,6 +207,7 @@ footer{font-family:-apple-system,system-ui,sans-serif;font-size:12.5px;color:var
 .map-viewer-hint{margin:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));font-family:-apple-system,system-ui,sans-serif;font-size:14px;font-weight:600;color:var(--ink);background:var(--paper);border-top:1px solid var(--line);text-align:center}
 .map-expand-btn{width:34px;height:34px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;line-height:1;cursor:pointer;border-radius:8px;box-shadow:0 1px 5px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:0}
 .map-dark-btn{width:34px;height:34px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;line-height:1;cursor:pointer;border-radius:8px;box-shadow:0 1px 5px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:0}
+.leaflet-container.mapdark .leaflet-tile-pane{filter:invert(100%) hue-rotate(180deg) brightness(.92) contrast(.92) saturate(.55)}
 .viewer img{max-width:96vw;max-height:84vh;object-fit:contain;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.5);-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 .viewer-cap{color:#e8f2f0;font-family:-apple-system,system-ui,sans-serif;font-size:13.5px;margin:12px 0 0;text-align:center}
 .viewer-close{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;font-size:20px;cursor:pointer;line-height:1;z-index:2}
@@ -1715,16 +1716,17 @@ function syncOverviewMap(list){
   var s2=sig.join(',');
   if(ovMap && s2!==ovSig){ ovSig=s2; paintOverviewMap(); }
 }
-/* Map dark mode (Dave, Dec 13, 2026): a moon/sun toggle on every map swaps
-   the light OSM basemap for CARTO dark-matter tiles. The choice persists
-   on-device (gcloc.mapdark.v1); default light. A swap replaces only the
-   tile layer \u2014 pins, hit circles, the Near-me dot and the view stay put. */
+/* Map dark mode (Dave, Dec 13, 2026; keyless filter per Dave, Dec 17, 2026):
+   a moon/sun toggle on every map darkens the regular OpenStreetMap tiles
+   with a CSS filter on the tile pane only \u2014 pins, hit circles, labels and
+   controls sit in sibling panes and stay crisp. No CARTO tiles, no key, no
+   watermark. The choice persists on-device (gcloc.mapdark.v1); default light. */
 var mapDark=false; try{ mapDark=localStorage.getItem('gcloc.mapdark.v1')==='1'; }catch(e){}
 function baseTiles(){
-  if(mapDark) return L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {maxZoom:20, subdomains:'abcd', attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'});
   return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'});
 }
-function addBaseTiles(map){ map._baseLayer=baseTiles().addTo(map); }
+function applyMapDark(map){ if(!map) return; var el=map.getContainer(); if(el){ if(mapDark) el.classList.add('mapdark'); else el.classList.remove('mapdark'); } }
+function addBaseTiles(map){ map._baseLayer=baseTiles().addTo(map); applyMapDark(map); }
 function syncDarkBtns(){
   var bs=document.querySelectorAll('.map-dark-btn');
   for(var i=0;i<bs.length;i++){ bs[i].textContent = mapDark ? '\u2600' : '\u263e'; bs[i].title = mapDark ? 'Switch map to light' : 'Switch map to dark'; bs[i].setAttribute('aria-label', bs[i].title); }
@@ -1732,7 +1734,7 @@ function syncDarkBtns(){
 function setMapDark(on){
   mapDark=on;
   try{ localStorage.setItem('gcloc.mapdark.v1', on?'1':'0'); }catch(e){}
-  [ovMap, detailMap, fsMap].forEach(function(m){ if(!m) return; if(m._baseLayer){ try{ m.removeLayer(m._baseLayer); }catch(e){} } m._baseLayer=baseTiles().addTo(m); });
+  [ovMap, detailMap, fsMap].forEach(function(m){ applyMapDark(m); });
   syncDarkBtns();
 }
 function addDarkControl(map){
@@ -2297,7 +2299,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612180021';
+var BUILD = '202612180304';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
