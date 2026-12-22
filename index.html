@@ -199,6 +199,10 @@ body.drive .nearbar button{min-height:44px;font-size:15px;padding:8px 16px}
 @media (prefers-reduced-motion: reduce){.spinner{animation-duration:2.4s}}
 .loadmsg{font-size:15px;margin:0}
 .loadsub{font-size:13px;margin:6px 0 0}
+.bootload{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;background:rgba(24,18,10,.30);padding:20px}
+.bootload[hidden]{display:none}
+.bootload-card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:28px 30px 24px;text-align:center;max-width:340px;font-family:Inter,sans-serif;color:var(--muted)}
+.bootload-card .loadmsg{font-size:16.5px;color:var(--ink);font-weight:600}
 .empty-btns{margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .empty-btn{font-family:-apple-system,system-ui,sans-serif;font-size:14px;font-weight:600;padding:9px 16px;border-radius:999px;border:1px solid var(--rust);background:var(--rust);color:#fff;cursor:pointer}
 .empty-btn[data-empty="nearoff"],.empty-btn[data-empty="clear"]{background:transparent;color:var(--rust)}
@@ -296,6 +300,7 @@ html{overscroll-behavior-y:none}
 </style>
 </head>
 <body>
+<div class="bootload" id="bootload" role="status" aria-live="polite"><div class="bootload-card"><div class="spinner" aria-hidden="true"></div><p class="loadmsg">Loading Santa Cruz &amp; South Bay places…</p><p class="loadsub"></p></div></div>
 <div class="wrap" id="list-view">
   <div class="hero">
     <div class="hero-brand">
@@ -326,7 +331,7 @@ html{overscroll-behavior-y:none}
   </div>
   <section id="drive-feature" class="drive-feature" hidden></section>
   <h2 id="coming-up" class="coming-up" hidden>Coming up</h2>
-  <div class="grid" id="grid"><div class="loadwrap" id="loading" role="status" aria-live="polite"><div class="spinner" aria-hidden="true"></div><p class="loadmsg">Loading Places…</p><p class="loadsub" id="loadsub"></p></div></div>
+  <div class="grid" id="grid"><div class="loadwrap" id="loading" role="status" aria-live="polite"><div class="spinner" aria-hidden="true"></div><p class="loadmsg">Loading Santa Cruz &amp; South Bay places…</p><p class="loadsub" id="loadsub"></p></div></div>
   <div class="morewrap"><button class="more-btn hidden" id="more" type="button">Show more places</button></div>
   <p class="drivenote" id="drive-note" hidden>Drive mode is live while this page is open — iOS pauses location updates when the app is in the background, so keep the page up while you roll.</p>
   <section class="ovmap-wrap" id="ovmap-wrap" aria-label="Map of the places in the current view">
@@ -2200,6 +2205,7 @@ window.addEventListener('hashchange', function(){
 });
 
 function ingestLocations(all){
+  hideBootload();
   /* Territory scope (Dave's architecture ruling, Nov 25, 2026): one shared
      database, separate front ends. This front end — Santa Cruz & South Bay
      Places, under the Lenwood Gazette — surfaces only the southern
@@ -2240,7 +2246,10 @@ function ingestLocations(all){
   if(state.drive) startDriveWatch();
   maybeFetchFixForDot();
 }
+function hideBootload(){ var b=document.getElementById('bootload'); if(b) b.hidden=true; }
 function bootLoadError(){
+  var bl=document.getElementById('bootload');
+  if(bl){ bl.innerHTML='<div class="bootload-card"><p class="loadmsg">Couldn’t reach the places database just now.</p><p class="loadsub">Check your connection and try again.</p><p class="empty-btns"><button class="empty-btn" onclick="location.reload()">Tap to retry</button></p></div>'; bl.hidden=false; }
   grid.innerHTML='<div class="empty"><p>Couldn’t reach the locations database just now.</p><p class="empty-btns"><button class="empty-btn" onclick="location.reload()">Tap to retry</button></p></div>';
   countEl.textContent='';
 }
@@ -2296,7 +2305,8 @@ if(cacheBooted){
    instead of spinning forever. */
 setTimeout(function(){
   var el=document.getElementById('loading');
-  if(el){ var sub=document.getElementById('loadsub'); if(sub) sub.textContent='Taking longer than usual — check your connection, or pull down to refresh.'; }
+  var bl2=document.getElementById('bootload');
+  if(el || (bl2 && !bl2.hidden)){ document.querySelectorAll('.loadsub').forEach(function(s){ s.textContent='Taking longer than usual — check your connection, or pull down to refresh.'; }); }
 }, 20000);
 
 /* Cmd-F (macOS) / Ctrl-F (Windows) focuses the text filter instead of
@@ -2319,7 +2329,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612181901';
+var BUILD = '202612222001';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
