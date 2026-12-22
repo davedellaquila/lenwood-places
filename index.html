@@ -294,7 +294,7 @@ a[href^="tel:"]{color:inherit;text-decoration:underline;text-decoration-thicknes
 #ovmap .leaflet-control-zoom a,#detail-map .leaflet-control-zoom a,#map-viewer-map .leaflet-control-zoom a{width:44px;height:44px;line-height:44px;font-size:24px;font-weight:700;background:var(--card);color:var(--ink);border:0}
 #ovmap .leaflet-control-zoom a:hover,#detail-map .leaflet-control-zoom a:hover,#map-viewer-map .leaflet-control-zoom a:hover{background:var(--line)}
 #ovmap .leaflet-control-zoom a+a,#detail-map .leaflet-control-zoom a+a,#map-viewer-map .leaflet-control-zoom a+a{border-top:1px solid var(--line)}
-#ovmap .map-expand-btn,#detail-map .map-expand-btn,#ovmap .map-dark-btn,#detail-map .map-dark-btn,#map-viewer-map .map-dark-btn{width:44px;height:44px;font-size:20px;border-radius:12px}
+#ovmap .map-expand-btn,#detail-map .map-expand-btn,#ovmap .map-dark-btn,#detail-map .map-dark-btn,#map-viewer-map .map-dark-btn,#detail-map .map-me-btn,#map-viewer-map .map-me-btn{width:44px;height:44px;font-size:20px;border-radius:12px}
 
 html{overscroll-behavior-y:none}
 </style>
@@ -1703,13 +1703,49 @@ function addPin(map, parent, pins, ll, html, fill){
   hit.addTo(parent);
   pins.push(hit);
 }
-function noteFix(lat, lng){ userPos={lat:lat, lng:lng}; paintDot(ovDotLayer); }
+function noteFix(lat, lng){ userPos={lat:lat, lng:lng}; paintDot(ovDotLayer); refreshPlaceDots(); }
 function maybeFetchFixForDot(){
   if(userPos || !navigator.geolocation) return;
   function go(){ navigator.geolocation.getCurrentPosition(function(p){ noteFix(p.coords.latitude, p.coords.longitude); }, function(){}, {enableHighAccuracy:false, timeout:10000, maximumAge:300000}); }
   if(navigator.permissions && navigator.permissions.query){
     navigator.permissions.query({name:'geolocation'}).then(function(st){ if(st.state==='granted') go(); }).catch(function(){});
   }
+}
+/* Blue dot + recenter on the place maps (Dave, Dec 22, 2026): the detail
+   and full-screen place maps draw the same fix Near me already holds
+   (userPos via noteFix) as the standard blue dot, so a reader can see
+   where they stand relative to the pin. The dot never prompts — the
+   only fetch is the silent already-granted one the list map uses. When
+   reader and pin are within ~25 mi the view fits both; farther apart
+   the pin keeps its framing and the dot is simply there when in view. */
+var detailDotLayer=null, fsDotLayer=null, detailPin=null, fsPin=null, detailMeCtl=null, fsMeCtl=null;
+function fitDotIfClose(map, pinLL){
+  if(!userPos || !pinLL) return;
+  if(distMi(userPos.lat, userPos.lng, pinLL[0], pinLL[1])<=25){
+    try{ map.fitBounds(L.latLngBounds([pinLL, [userPos.lat, userPos.lng]]), {padding:[44,44], maxZoom:15, animate:false}); }catch(e){}
+  }
+}
+function addMeControl(map){
+  var MC=L.Control.extend({ options:{position:'bottomright'}, onAdd:function(){
+    var b=document.createElement('button'); b.type='button'; b.className='map-me-btn';
+    b.textContent='\u25ce'; b.title='Center on my location'; b.setAttribute('aria-label','Center on my location');
+    L.DomEvent.disableClickPropagation(b); L.DomEvent.disableScrollPropagation(b);
+    b.addEventListener('click', function(){ if(userPos) map.flyTo([userPos.lat, userPos.lng], Math.max(map.getZoom(), 13)); });
+    return b;
+  }});
+  var c=new MC(); map.addControl(c); return c;
+}
+function paintPlaceDot(map, layer, pinLL, addCtl){
+  if(!layer) return;
+  var first=!layer.getLayers().length;
+  layer.clearLayers();
+  if(!userPos) return;
+  addDotMarkers(layer);
+  if(first){ fitDotIfClose(map, pinLL); if(addCtl) addCtl(); }
+}
+function refreshPlaceDots(){
+  if(detailMap && detailDotLayer) paintPlaceDot(detailMap, detailDotLayer, detailPin, function(){ if(!detailMeCtl) detailMeCtl=addMeControl(detailMap); });
+  if(fsMap && fsDotLayer && fsPin) paintPlaceDot(fsMap, fsDotLayer, fsPin, function(){ if(!fsMeCtl) fsMeCtl=addMeControl(fsMap); });
 }
 function syncOverviewMap(list){
   /* Empty result set: no map at all (Dave, Dec 12, 2026) — the empty-state
@@ -1753,8 +1789,8 @@ function setMapDark(on){
   [ovMap, detailMap, fsMap].forEach(function(m){ applyMapDark(m); });
   syncDarkBtns();
 }
-function addDarkControl(map){
-  var DC=L.Control.extend({ options:{position:'topright'}, onAdd:function(){
+function addDarkControl(map, pos){
+  var DC=L.Control.extend({ options:{position: pos || 'topright'}, onAdd:function(){
     var b=document.createElement('button'); b.type='button'; b.className='map-dark-btn';
     b.textContent = mapDark ? '\u2600' : '\u263e'; b.title = mapDark ? 'Switch map to light' : 'Switch map to dark'; b.setAttribute('aria-label', b.title);
     L.DomEvent.disableClickPropagation(b); L.DomEvent.disableScrollPropagation(b);
@@ -1820,6 +1856,7 @@ function loadLeaflet(){
 }
 function teardownDetailMap(){
   if(detailMap){ try{ detailMap.remove(); }catch(e){} detailMap=null; }
+  detailDotLayer=null; detailPin=null; detailMeCtl=null;
 }
 function renderDetailMap(r){
   var el=$('detail-map'); if(!el) return;
@@ -1833,6 +1870,10 @@ function renderDetailMap(r){
     detailMap.zoomControl.setPosition('bottomleft'); /* same map component as the list page's bottom map (Dave, Dec 6, 2026): 44px card/ink zoom bottom-left, expand top-right */
     addBaseTiles(detailMap);
     L.marker([r.latitude, r.longitude]).addTo(detailMap).bindPopup(esc(r.name));
+    detailPin=[r.latitude, r.longitude]; detailMeCtl=null;
+    detailDotLayer=L.layerGroup().addTo(detailMap);
+    if(userPos){ addDotMarkers(detailDotLayer); fitDotIfClose(detailMap, detailPin); detailMeCtl=addMeControl(detailMap); }
+    else maybeFetchFixForDot();
     var ExpandControl=L.Control.extend({ options:{position:'topright'}, onAdd:function(){
       var b=document.createElement('button'); b.type='button'; b.className='map-expand-btn';
       b.textContent='\u26f6'; b.title='Open full-screen map'; b.setAttribute('aria-label','Open full-screen map');
@@ -1860,8 +1901,12 @@ function openMapViewer(r){
   var fsZm = detailMap ? detailMap.getZoom() : 15;
   fsMap=L.map(el, {scrollWheelZoom:true}).setView(fsCtr, fsZm); /* open on exactly what the embedded map shows, like the overview viewer */
   fsMap.zoomControl.setPosition('bottomleft');
-  addBaseTiles(fsMap); addDarkControl(fsMap);
+  addBaseTiles(fsMap); addDarkControl(fsMap, 'bottomright');
   L.marker([r.latitude, r.longitude]).addTo(fsMap).bindPopup(esc(r.name));
+  fsPin=[r.latitude, r.longitude]; fsMeCtl=null;
+  fsDotLayer=L.layerGroup().addTo(fsMap);
+  if(userPos){ addDotMarkers(fsDotLayer); fitDotIfClose(fsMap, fsPin); fsMeCtl=addMeControl(fsMap); }
+  else maybeFetchFixForDot();
   setTimeout(function(){ if(fsMap) fsMap.invalidateSize(); }, 80);
 }
 /* Full-screen overview map (Dave, Dec 6, 2026): the expand control on the
@@ -1876,7 +1921,7 @@ function openOverviewViewer(){
   if(fsMap){ try{ fsMap.remove(); }catch(e){} fsMap=null; }
   fsMap=L.map(el, {scrollWheelZoom:true}).setView(ovMap.getCenter(), ovMap.getZoom());
   fsMap.zoomControl.setPosition('bottomleft');
-  addBaseTiles(fsMap); addDarkControl(fsMap);
+  addBaseTiles(fsMap); addDarkControl(fsMap, 'bottomright');
   var pts=[], pins=[];
   (ovPending||[]).forEach(function(r){
     if(r.latitude==null || r.longitude==null) return;
@@ -1884,6 +1929,7 @@ function openOverviewViewer(){
     var html='<b>'+esc(r.name)+'</b>'+(r.city ? '<br>'+esc(r.city) : '')+'<br><a href="#/place/'+encodeURIComponent(r.slug)+'">View details &rarr;</a>';
     addPin(fsMap, fsMap, pins, ll, html, '#0b7285');
   });
+  fsPin=null; fsDotLayer=null; fsMeCtl=null;
   addDotMarkers(fsMap);
   if(pts.length===1) fsMap.setView(pts[0], 13, {animate:false});
   else if(pts.length>1) fsMap.fitBounds(L.latLngBounds(pts), {padding:[26,26], maxZoom:14, animate:false});
@@ -1899,6 +1945,7 @@ function closeMapViewer(){
   var ov=$('map-viewer'); if(!ov || ov.hidden) return;
   ov.hidden=true; document.body.style.overflow='';
   if(fsMap){ try{ fsMap.remove(); }catch(e){} fsMap=null; }
+  fsDotLayer=null; fsPin=null; fsMeCtl=null;
 }
 function showDetail(slug){
   var r=bySlug[slug];
@@ -2329,7 +2376,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612222001';
+var BUILD = '202612222008';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
