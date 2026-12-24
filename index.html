@@ -311,7 +311,7 @@ html{overscroll-behavior-y:none}
       </div>
     </div>
     <p class="lede"><strong>Wineries, tables, landmarks and great roads</strong> from San Jose and the South Bay to the Santa Cruz Mountains, Santa Cruz and the Highway 1 coast. Every place has its own page; tap a card for the full story, or copy its link to share it.</p>
-    <p class="hero-link">From the <a href="https://lenwoodgazette.com/">Lenwood Gazette</a> — the South Bay's own paper.</p>
+    <p class="hero-link">From the <a href="https://lenwoodgazette.com/">Lenwood Gazette</a> — the South Bay's own paper. Looking for what's going on? <a href="https://events.fiddletowngazette.com/">Browse the events calendar →</a></p>
     <p class="hero-summary"><span class="pill" id="hero-summary">Loading places…</span></p>
   </div>
   <div class="controls" id="controls">
@@ -339,7 +339,7 @@ html{overscroll-behavior-y:none}
     <p class="ovmap-cap" id="ovmap-cap">The map loads as you scroll to it.</p>
     <div class="ovmap" id="ovmap"></div>
   </section>
-  <footer>Places are drawn live from the shared places database — the same records the Gold Country guides draw from, entered once and surfaced here for the South Bay and Santa Cruz country. Photos are credited on each place's page. <a href="https://lenwoodgazette.com/">Lenwood Gazette →</a></footer>
+  <footer>Places are drawn live from the shared places database — the same records the Gold Country guides draw from, entered once and surfaced here for the South Bay and Santa Cruz country. Photos are credited on each place's page. <a href="https://lenwoodgazette.com/">Lenwood Gazette →</a> · <a href="https://events.fiddletowngazette.com/">Events calendar →</a> · <a href="https://places.fiddletowngazette.com/">Gold Country Places →</a></footer>
 </div>
 
 <div id="detail-view" hidden>
@@ -2376,7 +2376,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612222008';
+var BUILD = '202612241803';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
