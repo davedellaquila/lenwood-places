@@ -1987,7 +1987,7 @@ function paintPlaceDot(map, layer, pinLL, addCtl){
 }
 function refreshPlaceDots(){
   if(detailMap && detailDotLayer) paintPlaceDot(detailMap, detailDotLayer, detailPin, function(){ if(!detailMeCtl) detailMeCtl=addMeControl(detailMap); });
-  if(fsMap && fsDotLayer && fsPin) paintPlaceDot(fsMap, fsDotLayer, fsPin, function(){ if(!fsMeCtl) fsMeCtl=addMeControl(fsMap); });
+  if(fsMap && fsDotLayer) paintPlaceDot(fsMap, fsDotLayer, fsPin, function(){ if(!fsMeCtl) fsMeCtl=addMeControl(fsMap); });
 }
 function syncOverviewMap(list){
   /* Empty result set: no map at all (Dave, Dec 12, 2026) — the empty-state
@@ -2171,8 +2171,9 @@ function openOverviewViewer(){
     var html='<b>'+esc(r.name)+'</b>'+(r.city ? '<br>'+esc(r.city) : '')+'<br><a href="#/place/'+encodeURIComponent(r.slug)+'">View details &rarr;</a>';
     addPin(fsMap, fsMap, pins, ll, html, '#0b7285');
   });
-  fsPin=null; fsDotLayer=null; fsMeCtl=null;
-  addDotMarkers(fsMap);
+  fsPin=null; fsMeCtl=null;
+  fsDotLayer=L.layerGroup().addTo(fsMap);
+  if(userPos) addDotMarkers(fsDotLayer); else maybeFetchFixForDot();
   if(pts.length===1) fsMap.setView(pts[0], 13, {animate:false});
   else if(pts.length>1) fsMap.fitBounds(L.latLngBounds(pts), {padding:[26,26], maxZoom:14, animate:false});
   setTimeout(function(){ if(fsMap) fsMap.invalidateSize(); }, 80);
@@ -2621,7 +2622,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612261732';
+var BUILD = '202612261741';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
