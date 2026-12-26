@@ -860,6 +860,7 @@ function requestNear(scroll){
     state.near=true; saveState(); updateNearUI(); renderPills(); renderGrid(true);
     if(scroll) scrollToResults();
   }, function(err){
+    if(err && err.code===1) forgetGeoGrant();
     if(err && err.code===1) showNearMsg('Location is off for this site. To use Near me, allow location for this page in your browser or iPhone Settings, then tap Near me again.');
     else if(err && err.code===3) showNearMsg('That took too long to get a location fix \u2014 tap Near me to try again.');
     else showNearMsg('Your location is not available right now \u2014 the list is unchanged.');
@@ -1930,13 +1931,27 @@ function addPin(map, parent, pins, ll, html, fill){
   hit.addTo(parent);
   pins.push(hit);
 }
-function noteFix(lat, lng){ userPos={lat:lat, lng:lng}; paintDot(ovDotLayer); refreshPlaceDots(); }
+function noteFix(lat, lng){ userPos={lat:lat, lng:lng}; try{ localStorage.setItem('gcloc.geoGranted.v1','1'); }catch(e){} paintDot(ovDotLayer); refreshPlaceDots(); }
+function geoGrantedBefore(){ try{ return localStorage.getItem('gcloc.geoGranted.v1')==='1'; }catch(e){ return false; } }
+function forgetGeoGrant(){ try{ localStorage.removeItem('gcloc.geoGranted.v1'); }catch(e){} }
 function maybeFetchFixForDot(){
   if(userPos || !navigator.geolocation) return;
-  function go(){ navigator.geolocation.getCurrentPosition(function(p){ noteFix(p.coords.latitude, p.coords.longitude); }, function(){}, {enableHighAccuracy:false, timeout:10000, maximumAge:300000}); }
+  function go(){ navigator.geolocation.getCurrentPosition(function(p){ noteFix(p.coords.latitude, p.coords.longitude); }, function(err){ if(err && err.code===1) forgetGeoGrant(); }, {enableHighAccuracy:false, timeout:10000, maximumAge:300000}); }
+  /* The permissions query alone is not a reliable gate: on iOS it can keep
+     reporting 'prompt' after the reader has already granted this site
+     location (via a Near me tap). noteFix remembers every successful fix
+     on-device (gcloc.geoGranted.v1); with that memory, calling
+     getCurrentPosition directly is safe -- a live grant answers silently,
+     and a since-revoked one fails with code 1 and clears the memory. With
+     no memory and no 'granted' answer, nothing is called and nothing
+     prompts (Dave, Dec 26, 2026: detail maps showed no blue dot). */
   if(navigator.permissions && navigator.permissions.query){
-    navigator.permissions.query({name:'geolocation'}).then(function(st){ if(st.state==='granted') go(); }).catch(function(){});
-  }
+    navigator.permissions.query({name:'geolocation'}).then(function(st){
+      if(st.state==='granted') go();
+      else if(st.state==='denied') forgetGeoGrant();
+      else if(geoGrantedBefore()) go();
+    }).catch(function(){ if(geoGrantedBefore()) go(); });
+  } else if(geoGrantedBefore()) go();
 }
 /* Blue dot + recenter on the place maps (Dave, Dec 22, 2026): the detail
    and full-screen place maps draw the same fix Near me already holds
@@ -2606,7 +2621,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612261710';
+var BUILD = '202612261732';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
