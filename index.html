@@ -2016,8 +2016,33 @@ function syncOverviewMap(list){
    controls sit in sibling panes and stay crisp. No CARTO tiles, no key, no
    watermark. The choice persists on-device (gcloc.mapdark.v1); default light. */
 var mapDark=false; try{ mapDark=localStorage.getItem('gcloc.mapdark.v1')==='1'; }catch(e){}
+var ROAD_LUT = (function(){ var lut = new Uint8ClampedArray(256);
+  var pts = [[0,0],[217,217],[230,216],[242,226],[249,240],[255,255]];
+  for (var i = 0; i < 256; i++) { var y = i;
+    for (var j = 0; j < pts.length - 1; j++) { var a = pts[j], b = pts[j+1];
+      if (i >= a[0] && i <= b[0]) { var t = (i - a[0]) / ((b[0] - a[0]) || 1); t = t * t * (3 - 2 * t); y = a[1] + (b[1] - a[1]) * t; break; } }
+    lut[i] = y; }
+  return lut; })();
 function baseTiles(){
-  return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'});
+  var layer = L.gridLayer({maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'});
+  layer.createTile = function(coords, done){
+    var tile = document.createElement('canvas'); tile.width = 256; tile.height = 256;
+    var img = new Image(); img.crossOrigin = 'anonymous';
+    img.onload = function(){
+      var ctx = tile.getContext('2d');
+      try {
+        ctx.drawImage(img, 0, 0);
+        var id = ctx.getImageData(0, 0, 256, 256), d = id.data;
+        for (var i = 0; i < d.length; i += 4) { d[i] = ROAD_LUT[d[i]]; d[i+1] = ROAD_LUT[d[i+1]]; d[i+2] = ROAD_LUT[d[i+2]]; }
+        ctx.putImageData(id, 0, 0);
+      } catch (e) { try { ctx.drawImage(img, 0, 0); } catch (e2) {} }
+      done(null, tile);
+    };
+    img.onerror = function(){ done(new Error('tile load error'), tile); };
+    img.src = 'https://tile.openstreetmap.org/' + coords.z + '/' + coords.x + '/' + coords.y + '.png';
+    return tile;
+  };
+  return layer;
 }
 function applyMapDark(map){ if(!map) return; var el=map.getContainer(); if(el){ if(mapDark) el.classList.add('mapdark'); else el.classList.remove('mapdark'); } }
 function addBaseTiles(map){ map._baseLayer=baseTiles().addTo(map); applyMapDark(map); }
@@ -2622,7 +2647,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612262227';
+var BUILD = '202612281841';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
