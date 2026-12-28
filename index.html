@@ -69,6 +69,8 @@ h1{font-family:Georgia,serif;font-size:clamp(38px,6vw,64px);line-height:.95;marg
   .fsum-pill.on{background:var(--chip);border-color:var(--rust)}
   .fsum-pill.open{outline:3px solid var(--gold);outline-offset:-3px}
   .fsum-pill .car{font-size:10px;opacity:.65}
+  .pillx{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;margin-left:7px;border:1.5px solid currentColor;border-radius:50%;font-size:11px;line-height:1;font-weight:700;vertical-align:middle;cursor:pointer;flex:none;opacity:.8}
+  .pillx:hover{opacity:1}
   .fsum-extras{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px;box-shadow:var(--shadow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #fsum-menu{position:absolute;top:calc(100% + 8px);left:0;right:0;max-height:52vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;z-index:70;text-align:left}
   #fsum-menu[hidden]{display:none}
@@ -1256,12 +1258,13 @@ function renderPills(){
   var html='';
   CATS.forEach(function(c){
     if(c.id!=='all' && !counts[c.id]) return;
-    html+='<button type="button" data-cat="'+c.id+'" class="'+(state.cat===c.id?'active':'')+'" aria-pressed="'+(state.cat===c.id)+'">'+esc(c.label)+' ('+counts[c.id]+')</button>';
+    html+='<button type="button" data-cat="'+c.id+'" class="'+(state.cat===c.id?'active':'')+'" aria-pressed="'+(state.cat===c.id)+'">'+esc(c.label)+' ('+counts[c.id]+')'+((state.cat===c.id&&c.id!=='all')?'<span class="pillx" data-clearx="cat" role="button" aria-label="Clear category filter">&#10005;</span>':'')+'</button>';
   });
   pillsEl.innerHTML=html;
   pillsEl.querySelectorAll('button[data-cat]').forEach(function(b){
     b.addEventListener('click', function(){ var v=b.getAttribute('data-cat'); state.cat=(state.cat===v && v!=='all') ? 'all' : v; if(state.cat==='outofstate'){ state.county=''; state.town=''; townsOpen=false; } state.shown=PAGE; saveState(); renderPills(); renderGrid(true); scrollToResults(); });
   });
+  pillsEl.querySelectorAll('.pillx').forEach(function(x){ x.addEventListener('click', function(ev){ ev.stopPropagation(); ev.preventDefault(); state.cat='all'; state.shown=PAGE; saveState(); renderPills(); renderGrid(true); scrollToResults(); }); });
   renderRegions();
   renderTowns();
   renderFilterSummary();
@@ -1293,12 +1296,13 @@ function renderRegions(){
   regionsEl.hidden=false;
   var html='<button type="button" data-region="" class="'+(state.region===''?'active':'')+'" aria-pressed="'+(state.region==='')+'">All regions</button>';
   ['gc','scm'].forEach(function(k){
-    html+='<button type="button" data-region="'+k+'" class="'+(state.region===k?'active':'')+'" aria-pressed="'+(state.region===k)+'">'+REGION_LABELS[k]+' ('+counts[k]+')</button>';
+    html+='<button type="button" data-region="'+k+'" class="'+(state.region===k?'active':'')+'" aria-pressed="'+(state.region===k)+'">'+REGION_LABELS[k]+' ('+counts[k]+')'+((state.region===k)?'<span class="pillx" data-clearx="region" role="button" aria-label="Clear region filter">&#10005;</span>':'')+'</button>';
   });
   regionsEl.innerHTML=html;
   regionsEl.querySelectorAll('button[data-region]').forEach(function(b){
     b.addEventListener('click', function(){ var v=b.getAttribute('data-region'); state.region=(state.region===v && v!=='') ? '' : v; state.shown=PAGE; saveState(); renderPills(); renderGrid(true); scrollToResults(); });
   });
+  regionsEl.querySelectorAll('.pillx').forEach(function(x){ x.addEventListener('click', function(ev){ ev.stopPropagation(); ev.preventDefault(); state.region=''; state.shown=PAGE; saveState(); renderPills(); renderGrid(true); scrollToResults(); }); });
 }
 
 /* ---------- Minimized filter panel (Dave, Dec 6, 2026 scroll model) ----
@@ -1323,6 +1327,15 @@ function activeFilterCount(){
   if(state.near) n++;
   return n;
 }
+function clearFsumFilter(kind){
+  if(kind === 'cat'){ state.cat = 'all'; }
+  else if(kind === 'region'){ state.region = ''; }
+  else if(kind === 'geo'){ state.county = ''; state.town = ''; townsOpen = false; }
+  else if(kind === 'q'){ var q = document.getElementById('q'); if(q) q.value = ''; state.q = ''; if(typeof updateQClear === 'function') updateQClear(); }
+  else if(kind === 'saved'){ state.savedOnly = false; var sp2 = document.getElementById('saved-only'); if(sp2) sp2.setAttribute('aria-pressed', 'false'); }
+  else if(kind === 'visited'){ state.hideVisited = false; if(typeof updateVisitedBar === 'function') updateVisitedBar(); }
+  state.shown = PAGE; saveState(); closeFsumMenu(); renderPills(); renderGrid(true);
+}
 function renderFilterSummary(){
   var t = document.getElementById('filtersum-text'), badge = document.getElementById('filtersum-n');
   if(!t) return;
@@ -1332,25 +1345,28 @@ function renderFilterSummary(){
      as a trailing text chip, as on the events viewer. Every section is
      still named with its selected value, defaults included — a section
      at its default shows its "All …" value rather than disappearing. */
-  var html = '<button type="button" class="fsum-pill' + (state.cat !== 'all' ? ' on' : '') + (fsumSeg === 'cat' ? ' open' : '') + '" data-seg="cat" aria-expanded="' + (fsumSeg === 'cat' ? 'true' : 'false') + '">' + esc(catLabel()) + ' <span class="car">&#9662;</span></button>';
+  var html = '<button type="button" class="fsum-pill' + (state.cat !== 'all' ? ' on' : '') + (fsumSeg === 'cat' ? ' open' : '') + '" data-seg="cat" aria-expanded="' + (fsumSeg === 'cat' ? 'true' : 'false') + '">' + esc(catLabel()) + ' <span class="car">&#9662;</span>' + (state.cat !== 'all' ? '<span class="pillx" data-clearx="cat" role="button" aria-label="Clear category filter">&#10005;</span>' : '') + '</button>';
   if(state.cat === 'winery'){
-    html += '<button type="button" class="fsum-pill' + (state.region ? ' on' : '') + (fsumSeg === 'region' ? ' open' : '') + '" data-seg="region" aria-expanded="' + (fsumSeg === 'region' ? 'true' : 'false') + '">' + esc(state.region ? REGION_LABELS[state.region] : 'All Regions') + ' <span class="car">&#9662;</span></button>';
+    html += '<button type="button" class="fsum-pill' + (state.region ? ' on' : '') + (fsumSeg === 'region' ? ' open' : '') + '" data-seg="region" aria-expanded="' + (fsumSeg === 'region' ? 'true' : 'false') + '">' + esc(state.region ? REGION_LABELS[state.region] : 'All Regions') + ' <span class="car">&#9662;</span>' + (state.region ? '<span class="pillx" data-clearx="region" role="button" aria-label="Clear region filter">&#10005;</span>' : '') + '</button>';
   }
   if(state.cat !== 'outofstate'){
     var geoParts = [];
     if(state.geoMode === 'counties'){ geoParts.push(state.county ? state.county : 'All Counties'); if(state.town) geoParts.push(state.town); }
     else { geoParts.push(state.town ? state.town : 'All Towns'); if(state.county) geoParts.push(state.county); }
-    html += '<button type="button" class="fsum-pill' + ((state.county || state.town) ? ' on' : '') + (fsumSeg === 'geo' ? ' open' : '') + '" data-seg="geo" aria-expanded="' + (fsumSeg === 'geo' ? 'true' : 'false') + '">' + esc(geoParts.join(' \u00B7 ')) + ' <span class="car">&#9662;</span></button>';
+    html += '<button type="button" class="fsum-pill' + ((state.county || state.town) ? ' on' : '') + (fsumSeg === 'geo' ? ' open' : '') + '" data-seg="geo" aria-expanded="' + (fsumSeg === 'geo' ? 'true' : 'false') + '">' + esc(geoParts.join(' \u00B7 ')) + ' <span class="car">&#9662;</span>' + ((state.county || state.town) ? '<span class="pillx" data-clearx="geo" role="button" aria-label="Clear geography filter">&#10005;</span>' : '') + '</button>';
   }
+  if(state.q) html += '<span class="fsum-extras">\u201C' + esc(state.q) + '\u201D<span class="pillx" data-clearx="q" role="button" aria-label="Clear search filter">&#10005;</span></span>';
+  if(state.hideVisited) html += '<span class="fsum-extras">Visited hidden<span class="pillx" data-clearx="visited" role="button" aria-label="Clear hide-visited filter">&#10005;</span></span>';
+  if(state.savedOnly) html += '<span class="fsum-extras">\u2605 Saved<span class="pillx" data-clearx="saved" role="button" aria-label="Clear saved-only filter">&#10005;</span></span>';
   var extras = [];
-  if(state.q) extras.push('\u201C' + state.q + '\u201D');
-  if(state.hideVisited) extras.push('Visited hidden');
-  if(state.savedOnly) extras.push('\u2605 Saved');
   if(state.near) extras.push((state.drive ? 'Drive mode' : 'Near me') + ' \u00B7 ' + nearRadiusLabel());
   if(extras.length) html += '<span class="fsum-extras">' + esc(extras.join(' \u00B7 ')) + '</span>';
   t.innerHTML = html;
   t.querySelectorAll('.fsum-pill').forEach(function(p){
     p.addEventListener('click', function(ev){ ev.stopPropagation(); toggleFsumMenu(p.getAttribute('data-seg')); });
+  });
+  t.querySelectorAll('.pillx').forEach(function(x){
+    x.addEventListener('click', function(ev){ ev.stopPropagation(); ev.preventDefault(); clearFsumFilter(x.getAttribute('data-clearx')); });
   });
   if(fsumSeg && !t.querySelector('[data-seg="' + fsumSeg + '"]')) closeFsumMenu();
   var n = activeFilterCount();
@@ -1461,7 +1477,7 @@ function onMinibarScroll(){
 window.addEventListener('scroll', onMinibarScroll, {passive: true});
 window.addEventListener('touchmove', onMinibarScroll, {passive: true});
 document.getElementById('filtersum').addEventListener('click', function(e){
-  if(e.target.closest && (e.target.closest('.fsum-pill') || e.target.closest('#fsum-menu'))) return;
+  if(e.target.closest && (e.target.closest('.fsum-pill') || e.target.closest('#fsum-menu') || e.target.closest('.pillx'))) return;
   closeFsumMenu();
   /* Panel tap lands in the search box (Dave, Dec 13, 2026): focus first,
      inside the tap gesture so iOS raises the keyboard, then glide so the
@@ -1550,10 +1566,10 @@ function renderCountyPills(){
   names.sort();
   var html=geoToggleHTML()+(state.town ? '<button type="button" data-town-clear="1" class="countychip" title="Clear the town filter">'+esc(state.town)+' \u2715</button>' : '')+'<button type="button" data-county="" class="'+(state.county===''?'active':'')+'" aria-pressed="'+(state.county==='')+'">All counties</button>';
   names.forEach(function(cn){
-    html+='<button type="button" data-county="'+esc(cn)+'" class="'+(state.county===cn?'active':((counts[cn]||0)===0?'zero':''))+'" aria-pressed="'+(state.county===cn)+'">'+esc(cn)+' ('+(counts[cn]||0)+')</button>';
+    html+='<button type="button" data-county="'+esc(cn)+'" class="'+(state.county===cn?'active':((counts[cn]||0)===0?'zero':''))+'" aria-pressed="'+(state.county===cn)+'">'+esc(cn)+' ('+(counts[cn]||0)+')'+((state.county===cn)?'<span class="pillx" data-clearx="county" role="button" aria-label="Clear county filter">&#10005;</span>':'')+'</button>';
   });
   townsEl.innerHTML=html;
-  wireGeoToggle();
+  wireGeoToggle(); wireGeoX(townsEl);
   var tc=townsEl.querySelector('button[data-town-clear]');
   if(tc) tc.addEventListener('click', function(){ state.town=''; townsOpen=false; state.shown=PAGE; saveState(); renderPills(); renderGrid(true); scrollToResults(); });
   townsEl.querySelectorAll('button[data-county]').forEach(function(b){
@@ -1566,6 +1582,18 @@ function renderCountyPills(){
         if(!inCounty) state.town='';
       }
       townsOpen=false; state.shown=PAGE; saveState(); renderPills(); renderGrid(true); scrollToResults();
+    });
+  });
+}
+function wireGeoX(scope){
+  scope.querySelectorAll('.pillx').forEach(function(x){
+    if(x._wired) return; x._wired = 1;
+    x.addEventListener('click', function(ev){
+      ev.stopPropagation(); ev.preventDefault();
+      var kind = x.getAttribute('data-clearx');
+      if(kind === 'county'){ state.county = ''; }
+      else if(kind === 'town'){ state.town = ''; }
+      townsOpen = false; state.shown = PAGE; saveState(); renderPills(); renderGrid(true); scrollToResults();
     });
   });
 }
@@ -1611,7 +1639,7 @@ function renderTowns(){
   }
   var html=geoToggleHTML()+(state.county ? '<button type="button" data-county-clear="1" class="countychip" title="Clear the county filter">'+esc(state.county)+' \u2715</button>' : '')+'<button type="button" data-town="" class="'+(state.town===''?'active':'')+'" aria-pressed="'+(state.town==='')+'">All towns</button>';
   shown.forEach(function(t){
-    html+='<button type="button" data-town="'+esc(t)+'" class="'+(state.town===t?'active':(counts[t]===0?'zero':''))+'" aria-pressed="'+(state.town===t)+'">'+esc(t)+' ('+counts[t]+')</button>';
+    html+='<button type="button" data-town="'+esc(t)+'" class="'+(state.town===t?'active':(counts[t]===0?'zero':''))+'" aria-pressed="'+(state.town===t)+'">'+esc(t)+' ('+counts[t]+')'+((state.town===t)?'<span class="pillx" data-clearx="town" role="button" aria-label="Clear town filter">&#10005;</span>':'')+'</button>';
   });
   if(toggleLabel){
     html+='<button type="button" data-towns-toggle="1" class="towns-toggle" aria-expanded="'+townsOpen+'">'+toggleLabel+'</button>';
@@ -1622,7 +1650,7 @@ function renderTowns(){
   });
   var tg=townsEl.querySelector('button[data-towns-toggle]');
   if(tg) tg.addEventListener('click', function(){ townsOpen=!townsOpen; renderTowns(); });
-  wireGeoToggle();
+  wireGeoToggle(); wireGeoX(townsEl);
   var cc=townsEl.querySelector('button[data-county-clear]');
   if(cc) cc.addEventListener('click', function(){ state.county=''; townsOpen=false; state.shown=PAGE; saveState(); renderPills(); renderGrid(true); scrollToResults(); });
 }
@@ -2647,7 +2675,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612281841';
+var BUILD = '202612281938';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
