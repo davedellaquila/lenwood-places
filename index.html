@@ -154,6 +154,19 @@ body.drive .nearbar button{min-height:44px;font-size:15px;padding:8px 16px}
 .card.is-nearest{box-shadow:0 0 0 2px var(--rust),var(--shadow)}
 .card.is-nearest::after{content:'Nearest';position:absolute;top:10px;right:10px;background:var(--rust);color:#fff;font-family:Inter,sans-serif;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;z-index:3}
 .driverow.is-nearest{box-shadow:0 0 0 2px var(--rust)}
+.drv-arrow{display:inline-block;font-size:20px;font-weight:800;line-height:1;color:var(--rust)}
+.driverow-right{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.driverow.is-approaching{background:#2e7d32;border-color:#2e7d32}
+.driverow.is-approaching .driverow-name{color:#fff}
+.driverow.is-approaching .driverow-info{color:rgba(255,255,255,.85)}
+.driverow.is-approaching .driverow-dist{color:#fff}
+.driverow.is-approaching .drv-arrow{color:#fff}
+.card.is-approaching{background:#2e7d32}
+.card.is-approaching .card-title-link,.card.is-approaching .area,.card.is-approaching .addr,.card.is-approaching .desc{color:#fff}
+.card.is-approaching .meta{color:rgba(255,255,255,.85)}
+.card.is-approaching .dist{color:#fff}
+.card.is-approaching .drv-arrow{color:#fff}
+.meta .drv-arrow{font-size:16px}
 .drive-feature{border:2px solid var(--rust);background:var(--card);border-radius:16px;padding:18px;margin:14px 0 4px;box-shadow:var(--shadow);cursor:pointer}
 .drive-feature .df-kicker{font-family:Inter,sans-serif;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--rust)}
 .drive-feature h2{font-family:"Playfair Display",serif;font-size:34px;line-height:1.05;margin:6px 0 2px}
@@ -934,10 +947,13 @@ var driveWatchId=null, driveAnchor=null, driveLastRefresh=0;
    so the color never strobes on a straight road or at a stoplight. Bands:
    1.5\u20138 pale, 8\u201320 medium, 20\u201335 strong, over 35 deepest. */
 var drivePrevDist={}, driveRateHist={}, driveRateTick=0;
+var driveDistHist={}, driveHeading=null, drivePrevFix=null;
 function updateDriveRates(now){
   var dtH=(now-driveRateTick)/3600000;
   rows.forEach(function(r){
     if(r._dist==null){ r._rate=null; return; }
+    var dh=driveDistHist[r.slug]||(driveDistHist[r.slug]=[]);
+    dh.push(r._dist); if(dh.length>4) dh.shift();
     var prev=drivePrevDist[r.slug];
     if(prev!=null && dtH>0){
       var rate=(prev-r._dist)/dtH;
@@ -959,25 +975,58 @@ function trendOf(r){
   var rowTints=blue?['rgba(63,127,208,.16)','rgba(63,127,208,.24)','rgba(31,102,194,.32)','rgba(15,76,156,.40)']:['rgba(217,95,75,.16)','rgba(217,95,75,.24)','rgba(201,58,38,.32)','rgba(168,35,15,.40)'];
   return { color:colors[band], tint:tints[band], rowTint:rowTints[band], arrow:blue?'\u25B2':'\u25BC' };
 }
+function bearingDeg(lat1, lng1, lat2, lng2){
+  var p1=lat1*Math.PI/180, p2=lat2*Math.PI/180, dl=(lng2-lng1)*Math.PI/180;
+  var y=Math.sin(dl)*Math.cos(p2), x=Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl);
+  return (Math.atan2(y, x)*180/Math.PI+360)%360;
+}
+/* Approaching highlight (Dave, Dec 29, 2026): a place whose distance has
+   fallen across the recent refreshes (a 4-sample window, a 0.003 mi
+   jitter allowance per step, at least 0.01 mi of total closing) and is
+   now inside 0.2 mi turns green — you are about to pass it. Either
+   condition lapsing reverts the row on the next refresh. */
+function approachingOf(r){
+  if(!state.drive || r._dist==null || r._dist>=0.2) return false;
+  var h=driveDistHist[r.slug]; if(!h || h.length<3) return false;
+  if(h[0]-h[h.length-1]<0.01) return false;
+  for(var i=1;i<h.length;i++){ if(h[i]-h[i-1]>0.003) return false; }
+  return true;
+}
+/* Heading-relative direction arrow (Dave, Dec 29, 2026): the arrow shows
+   where the place sits relative to the direction of travel — ahead is
+   up, right is 3 o'clock, behind is down. driveHeading comes from the
+   GPS course when a fix carries one, else from successive fixes; it
+   holds its last value when fixes stop carrying one, and until some
+   heading exists the arrow is not rendered at all. */
+function driveArrowHTML(r){
+  if(!state.drive || driveHeading==null || r._dist==null || r.latitude==null || r.longitude==null || !nearPos) return '';
+  var rel=((bearingDeg(nearPos.lat, nearPos.lng, r.latitude, r.longitude)-driveHeading)%360+360)%360;
+  return '<span class="drv-arrow" style="transform:rotate('+(Math.round(rel)%360)+'deg)" aria-hidden="true">↑</span>';
+}
 var DRIVE_TYPE_LABELS={food:'Restaurant',winery:'Winery',sight:'Sight',road:'Road',marker:'Historical marker'};
 function driveRowHTML(r, nearest){
-  var tr=trendOf(r);
+  var ap=approachingOf(r);
+  var tr=ap?null:trendOf(r);
   var info=[DRIVE_TYPE_LABELS[r._cat]||'', r.city||''].filter(Boolean).join(' \u00B7 ');
   if(nearest) info='Nearest'+(info?' \u00B7 '+info:'');
-  return '<div class="driverow'+(nearest?' is-nearest':'')+'" data-goto="'+esc(r.slug)+'" role="link" tabindex="0"'
+  return '<div class="driverow'+(nearest?' is-nearest':'')+(ap?' is-approaching':'')+'" data-goto="'+esc(r.slug)+'" role="link" tabindex="0"'
     +(tr?' style="background:'+tr.rowTint+'"':'')
     +'><span class="driverow-main"><span class="driverow-name">'+esc(r.name)+'</span>'
     +(info?'<span class="driverow-info">'+esc(info)+'</span>':'')
     +'</span>'
-    +'<span class="driverow-dist"'+(tr?' style="color:'+tr.color+'"':'')+'>'+(r._dist!=null?fmtDist(r._dist)+' mi'+(tr?' '+tr.arrow:''):'')+'</span></div>';
+    +'<span class="driverow-right">'+driveArrowHTML(r)+'<span class="driverow-dist"'+(tr?' style="color:'+tr.color+'"':'')+'>'+(r._dist!=null?fmtDist(r._dist)+' mi'+(tr?' '+tr.arrow:''):'')+'</span></span></div>';
 }
 function distSpan(r){
-  var tr=trendOf(r);
+  var tr=approachingOf(r)?null:trendOf(r);
   return '<span class="dist"'+(tr?' style="color:'+tr.color+';font-weight:800"':'')+'>\uD83D\uDCCD '+fmtDist(r._dist)+' mi'+(tr?' '+tr.arrow:'')+'</span>';
 }
 function driveRefresh(pos, force){
   nearPos={ lat: pos.coords.latitude, lng: pos.coords.longitude };
   noteFix(nearPos.lat, nearPos.lng);
+  var hd=pos.coords.heading;
+  if(hd!=null && !isNaN(hd)) driveHeading=hd;
+  else if(drivePrevFix && distMi(drivePrevFix.lat, drivePrevFix.lng, nearPos.lat, nearPos.lng)>=0.01) driveHeading=bearingDeg(drivePrevFix.lat, drivePrevFix.lng, nearPos.lat, nearPos.lng);
+  drivePrevFix={ lat: nearPos.lat, lng: nearPos.lng };
   var now=Date.now();
   if(!force && driveAnchor){
     if(distMi(driveAnchor.lat, driveAnchor.lng, nearPos.lat, nearPos.lng) < 0.02) return;
@@ -1006,6 +1055,7 @@ function stopDriveWatch(){
   var df=$('drive-feature'); if(df){ df.hidden=true; df.innerHTML=''; df.onclick=null; df.style.background=''; df.style.borderColor=''; }
   var cu=$('coming-up'); if(cu) cu.hidden=true;
   drivePrevDist={}; driveRateHist={}; driveRateTick=0;
+  driveDistHist={}; driveHeading=null; drivePrevFix=null;
   rows.forEach(function(r){ r._rate=null; });
 }
 function setDrive(on){
@@ -1825,7 +1875,7 @@ function cardHTML(r, nearest){
   var evs=evByLoc[r.slug]||[];
   var isV=!!visited[r.slug];
   var isS=!!savedSet[r.slug];
-  var h='<article class="card'+(isV?' visited':'')+(nearest?' is-nearest':'')+'" id="card-'+esc(r.slug)+'" data-cat="'+r._cat+'">';
+  var h='<article class="card'+(isV?' visited':'')+(nearest?' is-nearest':'')+(approachingOf(r)?' is-approaching':'')+'" id="card-'+esc(r.slug)+'" data-cat="'+r._cat+'">';
   h+='<span class="visited-stamp">✓ Visited</span>';
   if(r.photo_url){
     h+='<figure class="photofig"><button class="photo-btn" type="button" data-goto="'+esc(r.slug)+'" aria-label="View details for '+esc(r.name)+'"><img class="cardphoto" loading="lazy" src="'+esc(r.photo_url)+'" alt="Photo of '+esc(r.name)+'"></button>';
@@ -1833,7 +1883,7 @@ function cardHTML(r, nearest){
     h+='</figure>';
   }
   h+='<div class="cardbody">';
-  h+='<div class="meta"><span>'+esc(CAT_LABEL[r._cat])+'</span>'+(state.near && nearPos && r._dist!=null?distSpan(r):'')+(eventsLoaded && evs.length?'<span class="evcount">'+evs.length+' upcoming event'+(evs.length>1?'s':'')+'</span>':'')+'</div>';
+  h+='<div class="meta"><span>'+esc(CAT_LABEL[r._cat])+'</span>'+(state.near && nearPos && r._dist!=null?distSpan(r):'')+driveArrowHTML(r)+(eventsLoaded && evs.length?'<span class="evcount">'+evs.length+' upcoming event'+(evs.length>1?'s':'')+'</span>':'')+'</div>';
   h+='<h3 class="card-title-link" data-goto="'+esc(r.slug)+'" tabindex="0" role="link">'+esc(r.name)+'</h3>';
   var area=[r.city, r.region].filter(Boolean).join(' · ');
   if(area) h+='<p class="area">'+esc(area)+'</p>';
@@ -2830,7 +2880,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612290628';
+var BUILD = '202612292328';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
