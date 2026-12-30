@@ -1420,21 +1420,18 @@ function activeFilterCount(){
   return n;
 }
 function scrollToResultsTop(){
-  /* Results-top landing (Dave, Dec 28, 2026, per his screenshot; extended
-     the same day to EVERY pill value change and to Enter): a pill clear,
-     a pill pick, a switch, a deselect back to All, and Enter in the text
-     filter all land at the TOP OF THE RESULTS \u2014 the visited bar at
-     the top of the viewport, under the sticky minibar, count line and
-     first cards below. Distinct from scrollToResults (the search-box
-     landing kept by filter changes and Enter) and from the search
-     clear, which never scrolls. */
+  /* Filter-change landing = the detent notch (Dave, Dec 29, 2026 —
+     supersedes the Dec 28, 2026 visited-bar landing): a pill clear, a
+     pill pick, a switch, a deselect back to All, and Enter in the text
+     filter all land on the notch — the results line directly beneath
+     the stuck minibar, first card below it. The position comes from
+     detentLandingY(), the same function the scroll detent uses, so
+     the landing and the notch can never drift apart. The search
+     clear never scrolls, and typing never scrolls. */
   detentProgUntil = Date.now() + 800;
-  var vb = document.getElementById('visitedbar'); if(!vb) return;
   requestAnimationFrame(function(){ requestAnimationFrame(function(){
-    var bar = document.getElementById('filtersum');
-    var bh = (bar && bar.classList.contains('show')) ? bar.offsetHeight : 0;
-    var y = vb.getBoundingClientRect().top + (window.scrollY || 0) - bh - 8;
-    window.scrollTo({top: Math.max(0, y), behavior: 'smooth'});
+    var y = detentLandingY(); if (y == null) return;
+    window.scrollTo({top: y, behavior: 'smooth'});
   }); });
 }
 /* Scroll detent (Dave, Dec 29, 2026): when a hand scroll crosses the
@@ -1940,17 +1937,16 @@ function cardHTML(r, nearest){
   return h;
 }
 function scrollToResults(){
-  /* Filter-change reset (Dave, Dec 12, 2026 — supersedes the Nov 27,
-     2026 first-card landing; refined the same evening): a filter change
-     scrolls so the SEARCH box sits at the top of the viewport — the
-     page masthead scrolls away — with the full filter stack and the
-     "Showing X of Y" line below it and the first cards just under
-     those. Search typing and the search clear button deliberately
-     never call this (Dave, Nov 24, 2026). */
+  /* Filter-change reset (Dave, Dec 29, 2026): this used to land with
+     the search box at the top of the viewport; it now lands on the
+     same detent notch as scrollToResultsTop (see there), via
+     detentLandingY(). Kept as its own function because its callers
+     (Near me activation, the Saved and Hide-visited toggles) were
+     wired to it. */
   requestAnimationFrame(function(){ requestAnimationFrame(function(){
     detentProgUntil = Date.now() + 800;
-    var y = qEl.getBoundingClientRect().top + (window.scrollY || 0);
-    window.scrollTo(0, Math.max(0, y - 12));
+    var y = detentLandingY(); if (y == null) return;
+    window.scrollTo({top: y, behavior: 'smooth'});
   }); });
 }
 function lcFirst(t){ return t ? t.charAt(0).toLowerCase()+t.slice(1) : t; }
@@ -2927,7 +2923,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612300125';
+var BUILD = '202612300220';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
