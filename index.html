@@ -1437,8 +1437,8 @@ function scrollToResultsTop(){
     window.scrollTo({top: Math.max(0, y), behavior: 'smooth'});
   }); });
 }
-/* Scroll detent at the results-top landing (Dave, Dec 29, 2026): when a
-   hand scroll crosses the exact position scrollToResultsTop lands on,
+/* Scroll detent (Dave, Dec 29, 2026): when a hand scroll crosses the
+   notch position defined by detentLandingY below,
    the page settles onto that notch and holds for 200 ms — a detent, not
    a wall — with a 10 ms vibration where the platform offers one
    (Android Chrome; iOS Safari/WKWebView exposes no web haptic API, so
@@ -1450,10 +1450,21 @@ function scrollToResultsTop(){
    Reduced-motion readers get no hold. */
 var detentPrevY = window.scrollY || 0, detentArmed = true, detentHolding = false, detentProgUntil = 0;
 function detentLandingY(){
-  var vb = document.getElementById('visitedbar'); if(!vb) return null;
+  /* The notch position (Dave, Dec 29, 2026, per his screenshot): the
+     scroll offset where the results line sits directly beneath the
+     stuck minibar, first card right below it — the natural reading
+     position. This intentionally differs from the filter-change
+     landing (the visited bar, further up), which did not move. */
+  var c = document.getElementById('count'); if(!c) return null;
   var bar = document.getElementById('filtersum');
-  var bh = (bar && bar.classList.contains('show')) ? bar.offsetHeight : 0;
-  return Math.max(0, vb.getBoundingClientRect().top + (window.scrollY || 0) - bh - 8);
+  /* The bar's rendered bottom edge (its fixed top offset + its height),
+     the same whether the bar is currently shown or not. Reading the
+     live .show state instead would move the notch by the bar's height
+     the moment the bar appears mid-approach, and the crossing would
+     be swallowed — the notch must sit still while you scroll into it. */
+  var bh = 0;
+  if (bar){ bh = (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight; }
+  return Math.max(0, c.getBoundingClientRect().top + (window.scrollY || 0) - bh);
 }
 window.addEventListener('scroll', function(){
   var y = window.scrollY || 0;
@@ -2916,7 +2927,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612292359';
+var BUILD = '202612300125';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
