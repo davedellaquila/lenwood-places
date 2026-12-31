@@ -1764,13 +1764,8 @@ function placeFsumMenu(){
    cannot tell apart from a flick — this code can, via the
    suppression stamp renderFilterSummary leaves when it restores,
    and it also stays out of the way while a menu is open. */
-var fsumSnapTimer = null, fsumSnapSuppressUntil = 0;
-function fsumSnapSettle(){
-  fsumSnapTimer = null;
-  if (Date.now() < fsumSnapSuppressUntil) return;
-  if (typeof fsumSeg !== 'undefined' && fsumSeg) return;
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var t = document.getElementById('filtersum-text'); if(!t) return;
+var fsumSnapTimer = null, fsumSnapSuppressUntil = 0, fsumSnapPasses = 0, fsumSnapAnim = null;
+function fsumSnapNearest(t){
   var tr = t.getBoundingClientRect(), cur = t.scrollLeft, best = null, bestD = 1e9, maxW = 0;
   t.querySelectorAll('.fsum-pill').forEach(function(p){
     var r = p.getBoundingClientRect();
@@ -1779,23 +1774,43 @@ function fsumSnapSettle(){
     var d = Math.abs(target - cur);
     if (d < bestD){ bestD = d; best = target; }
   });
-  if (best == null || bestD < 1) return;
-  if (bestD > maxW / 2 + 10) return;
-  fsumSnapAnimate(t, Math.round(best));
+  return (best == null) ? null : { target: Math.round(best), dist: bestD, maxW: maxW };
 }
-/* The settle's ease is hand-driven, not the platform's smooth
-   scroll (Dave, Dec 30, 2026: on iOS the second pill overshot
-   slightly and came back). The target arithmetic was verified
-   exact; the pass-and-return lives in the native animation —
-   residual flick momentum can carry the ribbon past the edge
-   before the platform ease brings it back, and WebKit's smooth
-   scroll is a spring the page does not control. This animation
-   is monotonic by construction (easeOutCubic approaches the
-   target and cannot cross it), lands on the exact pixel, and
-   abandons itself the moment the ribbon's actual position
-   leaves the animation's own path — momentum or a finger
-   moving it ends the settle instead of fighting it. */
-var fsumSnapAnim = null;
+/* The settle converges, it does not fire once (Dave, Dec 30,
+   2026: on iOS the pill still came to rest past its stop). A
+   single ease writes the right target, but iOS can add travel
+   after the last write — flick momentum draining through the
+   momentum scroller, or pill positions measured while the
+   painted position still lagged the logical one — so one pass
+   cannot be trusted. Instead: ease to the nearest edge, then
+   re-measure and correct, pass after pass, until a check finds
+   the ribbon still on the edge ~250 ms after the previous one,
+   with a hard cap of six passes. The ease itself is monotonic
+   (easeOutCubic, exact final pixel) and abandons itself if the
+   ribbon leaves its path; a touch or wheel kills the whole
+   sequence. Suppression (a menu change's position restore) and
+   an open menu abort the sequence outright, as before, and
+   reduced-motion readers get none of it. */
+function fsumSnapSettle(){
+  fsumSnapTimer = null;
+  var t = document.getElementById('filtersum-text'); if(!t) return;
+  if (Date.now() < fsumSnapSuppressUntil){ fsumSnapPasses = 0; return; }
+  if (typeof fsumSeg !== 'undefined' && fsumSeg){ fsumSnapPasses = 0; return; }
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){ fsumSnapPasses = 0; return; }
+  var n = fsumSnapNearest(t);
+  if (!n || n.dist > n.maxW / 2 + 10){ fsumSnapPasses = 0; return; }
+  if (n.dist < 1){
+    if (fsumSnapPasses > 0 && fsumSnapPasses < 6){
+      fsumSnapPasses++;
+      fsumSnapTimer = setTimeout(fsumSnapSettle, 260);
+    } else fsumSnapPasses = 0;
+    return;
+  }
+  fsumSnapPasses++;
+  if (fsumSnapPasses > 6){ fsumSnapPasses = 0; return; }
+  fsumSnapAnimate(t, n.target);
+  fsumSnapTimer = setTimeout(fsumSnapSettle, 300);
+}
 function fsumSnapAnimate(t, target){
   if (fsumSnapAnim) cancelAnimationFrame(fsumSnapAnim.raf);
   var start = t.scrollLeft, started = null, lastSet = start;
@@ -1805,7 +1820,7 @@ function fsumSnapAnimate(t, target){
     if (fsumSnapAnim !== anim) return;
     if (Math.abs(t.scrollLeft - lastSet) > 2){ fsumSnapAnim = null; return; }
     if (started == null) started = ts;
-    var k = Math.min(1, (ts - started) / 220);
+    var k = Math.min(1, (ts - started) / 200);
     var e = 1 - Math.pow(1 - k, 3);
     var v = (k >= 1) ? target : start + (target - start) * e;
     t.scrollLeft = v; lastSet = v;
@@ -1817,10 +1832,14 @@ function fsumSnapAnimate(t, target){
 (function(){
   var t = document.getElementById('filtersum-text'); if(!t) return;
   t.addEventListener('scroll', function(){
-    if (fsumSnapTimer) clearTimeout(fsumSnapTimer);
+    if (fsumSnapTimer || fsumSnapAnim || fsumSnapPasses > 0) return;
     fsumSnapTimer = setTimeout(fsumSnapSettle, 140);
   }, { passive: true });
-  var abandon = function(){ if (fsumSnapTimer){ clearTimeout(fsumSnapTimer); fsumSnapTimer = null; } if (fsumSnapAnim){ cancelAnimationFrame(fsumSnapAnim.raf); fsumSnapAnim = null; } };
+  var abandon = function(){
+    if (fsumSnapTimer){ clearTimeout(fsumSnapTimer); fsumSnapTimer = null; }
+    if (fsumSnapAnim){ cancelAnimationFrame(fsumSnapAnim.raf); fsumSnapAnim = null; }
+    fsumSnapPasses = 0;
+  };
   t.addEventListener('pointerdown', abandon, { passive: true });
   t.addEventListener('touchstart', abandon, { passive: true });
   t.addEventListener('wheel', abandon, { passive: true });
@@ -3136,7 +3155,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310336';
+var BUILD = '202612310338';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
