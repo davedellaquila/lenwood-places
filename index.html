@@ -575,6 +575,7 @@ var CATS = [
   {id:'lodging', label:'Lodging'},
   {id:'pullouts', label:'Marked pullouts'},
   {id:'mexican', label:'Mexican'},
+  {id:'museum', label:'Museums'},
   {id:'other', label:'Other'},
   {id:'outofstate', label:'Out of state'},
   {id:'pizza', label:'Pizza joints'},
@@ -803,7 +804,16 @@ function isLodging(r){ return !!LODGING_SLUGS[r.slug]; }
    appear only under the Out of state pill. */
 var OOS_SLUGS = { 'chief-joseph-scenic-byway': 1, 'beartooth-highway': 1, 'million-dollar-highway': 1, 'potash-road': 1, 'moki-dugway': 1, 'seward-highway': 1, 'zion-mount-carmel-highway': 1, 'scenic-byway-12': 1, 'teton-park-road': 1, 'going-to-the-sun-road': 1, 'sunrise-park-road': 1, 'mouses-tank-road': 1 };
 function isOutOfState(r){ return !!OOS_SLUGS[r.slug]; }
+/* Museums (Dave, Dec 30, 2026): a verified slug set from the Gold Country
+   museum sweep — 30 museum sites already in the database (29 records; the
+   Marion Steinbach Indian Basket Museum shares the Gatekeeper's record)
+   plus the 49 museums the sweep added. A facet, not a category: a place
+   can be both a museum and a marker, sight or winery, and its stored
+   category is untouched. Lenwood territory holds one of them (Triton Museum of Art). */
+var MUSEUM_SLUGS = {"triton-museum-of-art":1};
+function isMuseum(r){ return !!MUSEUM_SLUGS[r.slug]; }
 var TAGFNS = {
+  museum: isMuseum,
   chinese: isChinese,
   asian: isAsian,
   italian: isItalian,
@@ -1344,7 +1354,7 @@ function facetTowns(){
   return counts;
 }
 function renderPills(){
-  var counts={all:0, marker:0, winery:0, food:0, sight:0, road:0, burger:0, pizza:0, saloon:0, roadhouse:0, chinese:0, asian:0, italian:0, steakhouse:0, cafes:0, grills:0, mexican:0, cider:0, bbq:0, sandwiches:0, poi:0, other:0, overlooks:0, pullouts:0, lakes:0, waterfalls:0, breweries:0, lodging:0, outofstate:0};
+  var counts={all:0, marker:0, winery:0, food:0, sight:0, road:0, burger:0, pizza:0, saloon:0, roadhouse:0, chinese:0, asian:0, italian:0, steakhouse:0, cafes:0, grills:0, mexican:0, museum:0, cider:0, bbq:0, sandwiches:0, poi:0, other:0, overlooks:0, pullouts:0, lakes:0, waterfalls:0, breweries:0, lodging:0, outofstate:0};
   rows.forEach(function(r){ if(isOutOfState(r)){ if(state.hideVisited && visited[r.slug]) return; if(state.savedOnly && !savedSet[r.slug]) return; var oq=searchNorm(state.q); if(oq && r._hay.indexOf(oq)===-1) return; counts.outofstate++; return; } if(!passesExcept(r, 'cat')) return; counts.all++; counts[r._cat]++; if(r._cat!=='winery' && WINERY_NAMES[(r.name||'').toLowerCase()]) counts.winery++; for(var t in TAGS){ if(TAGS[t][r.slug]) counts[t]++; } for(var f in TAGFNS){ if(TAGFNS[f](r)) counts[f]++; } });
   if(state.cat!=='all' && !counts[state.cat]){ state.cat='all'; saveState(); }
   var html='';
@@ -1555,7 +1565,7 @@ function updateFsumFades(){
 /* ---------- Minimized-bar pill menus ---------- */
 var fsumSeg = null;
 function catCounts(){
-  var counts={all:0, marker:0, winery:0, food:0, sight:0, road:0, burger:0, pizza:0, saloon:0, roadhouse:0, chinese:0, asian:0, italian:0, steakhouse:0, cafes:0, grills:0, mexican:0, cider:0, bbq:0, sandwiches:0, poi:0, other:0, overlooks:0, pullouts:0, lakes:0, waterfalls:0, breweries:0, lodging:0, outofstate:0};
+  var counts={all:0, marker:0, winery:0, food:0, sight:0, road:0, burger:0, pizza:0, saloon:0, roadhouse:0, chinese:0, asian:0, italian:0, steakhouse:0, cafes:0, grills:0, mexican:0, museum:0, cider:0, bbq:0, sandwiches:0, poi:0, other:0, overlooks:0, pullouts:0, lakes:0, waterfalls:0, breweries:0, lodging:0, outofstate:0};
   rows.forEach(function(r){ if(isOutOfState(r)){ if(state.hideVisited && visited[r.slug]) return; if(state.savedOnly && !savedSet[r.slug]) return; var oq=searchNorm(state.q); if(oq && r._hay.indexOf(oq)===-1) return; counts.outofstate++; return; } if(!passesExcept(r, 'cat')) return; counts.all++; counts[r._cat]++; if(r._cat!=='winery' && WINERY_NAMES[(r.name||'').toLowerCase()]) counts.winery++; for(var t in TAGS){ if(TAGS[t][r.slug]) counts[t]++; } for(var f in TAGFNS){ if(TAGFNS[f](r)) counts[f]++; } });
   return counts;
 }
@@ -2923,7 +2933,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612300220';
+var BUILD = '202612310039';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
