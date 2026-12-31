@@ -1444,7 +1444,59 @@ function activeFilterCount(){
 function settleMinibar(){
   var t = document.getElementById('filtersum-text');
   if(t) t.scrollLeft = 0;
+  /* At the notch the bar belongs in its stuck state. Its scroll-driven
+     show rule fires in a band the page passes through on a manual
+     arrival, but a programmatic landing can stop inside the neutral
+     band beyond it (or short of it, when the target drifted) and the
+     bar then keeps whatever state it had — on Dave's phone it stayed
+     hidden with the in-flow visited bar peeking at the top instead.
+     Enforce the state the detent definition carries. */
+  var bar = document.getElementById('filtersum');
+  if(bar){
+    var L = detentLandingY();
+    if(L != null && (window.scrollY || 0) >= L - 2) bar.classList.add('show');
+  }
   if(typeof onMinibarScroll === 'function') onMinibarScroll();
+}
+/* Landing with drift correction (Dave, Dec 30, 2026): the notch
+   target is measured when the landing starts, but content above the
+   results line can still be settling — in Drive mode the near bar,
+   the near message and the visited bar all change height as the
+   first position fixes land — so a one-shot smooth scroll stops
+   short of the notch by whatever the layout grew (Dave's phone:
+   ~a visited-bar height short, minibar never shown). landOnNotch
+   keeps re-measuring for a short window after the flight: whenever
+   the scroll has stopped somewhere that is not the (fresh) notch,
+   it corrects onto it. A reader grabbing the page (pointer, wheel,
+   touch) cancels the loop at once — the correction only ever
+   finishes a landing the reader has not taken over. */
+var landTimer = null;
+function landOnNotch(){
+  detentProgUntil = Date.now() + 800;
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){
+    var y = detentLandingY(); if (y == null) return;
+    window.scrollTo({top: y, behavior: 'smooth'});
+    settleMinibar();
+    if(landTimer) clearInterval(landTimer);
+    var started = Date.now(), lastCur = -1;
+    var cancel = function(){ if(landTimer){ clearInterval(landTimer); landTimer = null; }
+      window.removeEventListener('pointerdown', cancel); window.removeEventListener('wheel', cancel); window.removeEventListener('touchstart', cancel); };
+    window.addEventListener('pointerdown', cancel, { passive: true });
+    window.addEventListener('wheel', cancel, { passive: true });
+    window.addEventListener('touchstart', cancel, { passive: true });
+    landTimer = setInterval(function(){
+      if(Date.now() - started > 2400){ cancel(); return; }
+      var L = detentLandingY(); if (L == null) return;
+      var cur = window.scrollY || 0;
+      if(Math.abs(cur - L) <= 2){ settleMinibar(); lastCur = cur; return; }
+      if(cur === lastCur){
+        detentProgUntil = Date.now() + 800;
+        window.scrollTo({top: L, behavior: Math.abs(cur - L) > 120 ? 'smooth' : 'auto'});
+        settleMinibar();
+        lastCur = -1;
+      } else lastCur = cur;
+    }, 250);
+  }); });
 }
 function scrollToResultsTop(){
   /* Filter-change landing = the detent notch (Dave, Dec 29, 2026 —
@@ -1455,12 +1507,7 @@ function scrollToResultsTop(){
      detentLandingY(), the same function the scroll detent uses, so
      the landing and the notch can never drift apart. The search
      clear never scrolls, and typing never scrolls. */
-  detentProgUntil = Date.now() + 800;
-  requestAnimationFrame(function(){ requestAnimationFrame(function(){
-    var y = detentLandingY(); if (y == null) return;
-    window.scrollTo({top: y, behavior: 'smooth'});
-    settleMinibar(); setTimeout(settleMinibar, 550);
-  }); });
+  landOnNotch();
 }
 
 /* Header jump (Dave, Dec 30, 2026): tapping the nameplate — the icon,
@@ -1997,12 +2044,7 @@ function scrollToResults(){
      detentLandingY(). Kept as its own function because its callers
      (Near me activation, the Saved and Hide-visited toggles) were
      wired to it. */
-  requestAnimationFrame(function(){ requestAnimationFrame(function(){
-    detentProgUntil = Date.now() + 800;
-    var y = detentLandingY(); if (y == null) return;
-    window.scrollTo({top: y, behavior: 'smooth'});
-    settleMinibar(); setTimeout(settleMinibar, 550);
-  }); });
+  landOnNotch();
 }
 function lcFirst(t){ return t ? t.charAt(0).toLowerCase()+t.slice(1) : t; }
 function emptyHTML(){
@@ -2978,7 +3020,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310221';
+var BUILD = '202612310234';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
