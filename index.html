@@ -1441,9 +1441,9 @@ function activeFilterCount(){
    Filter changes mask the first because their re-render rebuilds the
    row and resets its scroll position; the header tap re-renders
    nothing, so the reset lives here, in the shared landing path. */
-function settleMinibar(){
+function settleMinibar(keepRibbon){
   var t = document.getElementById('filtersum-text');
-  if(t) t.scrollLeft = 0;
+  if(t && !keepRibbon) t.scrollLeft = 0;
   /* At the notch the bar belongs in its stuck state. Its scroll-driven
      show rule fires in a band the page passes through on a manual
      arrival, but a programmatic landing can stop inside the neutral
@@ -1471,12 +1471,22 @@ function settleMinibar(){
    touch) cancels the loop at once — the correction only ever
    finishes a landing the reader has not taken over. */
 var landTimer = null;
+/* Ribbon preservation (Dave, Dec 30, 2026): a change made in one of
+   the minibar's own pill menus keeps the ribbon where it sits — the
+   pill just used stays in view at its offset — instead of snapping
+   back to the start. The menu-change paths stamp landPreserveAt;
+   landOnNotch honors a fresh stamp for its whole settle window.
+   Every other landing (the header-tap jump above all) still resets
+   the ribbon to the start: the detent definition governs there —
+   the bar arrives complete, from its beginning, nothing clipped. */
+var landPreserveAt = 0;
 function landOnNotch(){
   detentProgUntil = Date.now() + 800;
+  var keepRibbon = (Date.now() - landPreserveAt) < 2000;
   requestAnimationFrame(function(){ requestAnimationFrame(function(){
     var y = detentLandingY(); if (y == null) return;
     window.scrollTo({top: y, behavior: 'smooth'});
-    settleMinibar();
+    settleMinibar(keepRibbon);
     if(landTimer) clearInterval(landTimer);
     var started = Date.now(), lastCur = -1;
     var cancel = function(){ if(landTimer){ clearInterval(landTimer); landTimer = null; }
@@ -1488,11 +1498,11 @@ function landOnNotch(){
       if(Date.now() - started > 2400){ cancel(); return; }
       var L = detentLandingY(); if (L == null) return;
       var cur = window.scrollY || 0;
-      if(Math.abs(cur - L) <= 2){ settleMinibar(); lastCur = cur; return; }
+      if(Math.abs(cur - L) <= 2){ settleMinibar(keepRibbon); lastCur = cur; return; }
       if(cur === lastCur){
         detentProgUntil = Date.now() + 800;
         window.scrollTo({top: L, behavior: Math.abs(cur - L) > 120 ? 'smooth' : 'auto'});
-        settleMinibar();
+        settleMinibar(keepRibbon);
         lastCur = -1;
       } else lastCur = cur;
     }, 250);
@@ -1588,11 +1598,12 @@ function clearFsumFilter(kind){
   else if(kind === 'saved'){ state.savedOnly = false; var sp2 = document.getElementById('saved-only'); if(sp2) sp2.setAttribute('aria-pressed', 'false'); }
   else if(kind === 'visited'){ state.hideVisited = false; if(typeof updateVisitedBar === 'function') updateVisitedBar(); }
   state.shown = PAGE; saveState(); closeFsumMenu(); renderPills(); renderGrid(true);
-  if(kind !== 'q') scrollToResultsTop();
+  if(kind !== 'q'){ landPreserveAt = Date.now(); scrollToResultsTop(); }
 }
 function renderFilterSummary(){
   var t = document.getElementById('filtersum-text'), badge = document.getElementById('filtersum-n');
   if(!t) return;
+  var keepX = t.scrollLeft; /* the ribbon's sideways position survives the rebuild (Dave, Dec 30, 2026) */
   /* The bar's segments are pills that double as menus (fleet rollout,
      Dave, Dec 26, 2026): category and geography are tappable pills;
      the remaining state (search, Visited hidden, Saved, Near me) rides
@@ -1623,6 +1634,7 @@ function renderFilterSummary(){
   var extras = [];
   if(extras.length) html += '<span class="fsum-extras"><span class="pill-label">' + esc(extras.join(' \u00B7 ')) + '</span></span>';
   t.innerHTML = html;
+  if(keepX) t.scrollLeft = keepX;
   t.querySelectorAll('.fsum-pill').forEach(function(p){
     p.addEventListener('click', function(ev){ ev.stopPropagation(); toggleFsumMenu(p.getAttribute('data-seg')); });
   });
@@ -1727,6 +1739,7 @@ function placeFsumMenu(){
 function closeFsumMenu(){ fsumSeg = null; var m = document.getElementById('fsum-menu'); if(m) m.hidden = true; paintFsumOpen(); }
 function toggleFsumMenu(seg){ if(fsumSeg === seg){ closeFsumMenu(); } else { showFsumMenu(seg); } }
 function applyFsumPick(seg, v){
+  landPreserveAt = Date.now();
   if(seg === 'near'){
     closeFsumMenu();
     if(v === 'off'){ if(state.near){ setNearOff(); showNearMsg(''); scrollToResultsTop(); } return; }
@@ -3020,7 +3033,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310234';
+var BUILD = '202612310254';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
