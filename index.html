@@ -1796,7 +1796,7 @@ function placeFsumMenu(){
    cannot tell apart from a flick — this code can, via the
    suppression stamp renderFilterSummary leaves when it restores,
    and it also stays out of the way while a menu is open. */
-var fsumSnapTimer = null, fsumSnapSuppressUntil = 0, fsumSnapPasses = 0, fsumSnapAnim = null;
+var fsumSnapTimer = null, fsumSnapSuppressUntil = 0, fsumSnapAnim = null, fsumSnapCheck = null, fsumSnapAnimDone = false, fsumSnapLandedAt = 0;
 function fsumSnapNearest(t){
   var tr = t.getBoundingClientRect(), cur = t.scrollLeft, best = null, bestD = 1e9, maxW = 0;
   t.querySelectorAll('.fsum-pill').forEach(function(p){
@@ -1808,40 +1808,50 @@ function fsumSnapNearest(t){
   });
   return (best == null) ? null : { target: Math.round(best), dist: bestD, maxW: maxW };
 }
-/* The settle converges, it does not fire once (Dave, Dec 30,
-   2026: on iOS the pill still came to rest past its stop). A
-   single ease writes the right target, but iOS can add travel
-   after the last write — flick momentum draining through the
-   momentum scroller, or pill positions measured while the
-   painted position still lagged the logical one — so one pass
-   cannot be trusted. Instead: ease to the nearest edge, then
-   re-measure and correct, pass after pass, until a check finds
-   the ribbon still on the edge ~250 ms after the previous one,
-   with a hard cap of six passes. The ease itself is monotonic
-   (easeOutCubic, exact final pixel) and abandons itself if the
-   ribbon leaves its path; a touch or wheel kills the whole
-   sequence. Suppression (a menu change's position restore) and
-   an open menu abort the sequence outright, as before, and
-   reduced-motion readers get none of it. */
+/* The settle is one ease and done (Dave, Dec 30, 2026: the
+   convergence loop's extra pass "scrolls a bit more, which is
+   unnecessary — the first point is good"). The first ease lands
+   on the pill's edge and the sequence closes there. What the
+   loop got wrong: it re-measured the landing with the same
+   rect arithmetic that has a pixel or two of play in it, read
+   its own correct landing as an error, and eased again. One
+   silent safeguard remains for genuine late drift (an iOS
+   momentum tail adding real travel after the ease): ~320 ms
+   after a completed landing, a single check re-measures; a
+   deviation of 3 px or less is measurement noise and is left
+   alone, anything larger is corrected with ONE instant,
+   unanimated adjustment — never a second ease. If the ease
+   was abandoned mid-flight (the reader or momentum owns the
+   ribbon), the check does nothing at all. */
 function fsumSnapSettle(){
   fsumSnapTimer = null;
   var t = document.getElementById('filtersum-text'); if(!t) return;
-  if (Date.now() < fsumSnapSuppressUntil){ fsumSnapPasses = 0; return; }
-  if (typeof fsumSeg !== 'undefined' && fsumSeg){ fsumSnapPasses = 0; return; }
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){ fsumSnapPasses = 0; return; }
+  if (Date.now() < fsumSnapSuppressUntil) return;
+  if (typeof fsumSeg !== 'undefined' && fsumSeg) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  /* A completed landing closes the matter (Dave's ruling): for
+     700 ms after one, no new settle starts — late drift in that
+     window is left where it lies rather than eased after. A
+     fresh touch or wheel clears the window (see abandon), so a
+     deliberate new flick is never suppressed. */
+  if (fsumSnapLandedAt && Date.now() - fsumSnapLandedAt < 700) return;
   var n = fsumSnapNearest(t);
-  if (!n || n.dist > n.maxW / 2 + 10){ fsumSnapPasses = 0; return; }
-  if (n.dist < 1){
-    if (fsumSnapPasses > 0 && fsumSnapPasses < 6){
-      fsumSnapPasses++;
-      fsumSnapTimer = setTimeout(fsumSnapSettle, 260);
-    } else fsumSnapPasses = 0;
-    return;
-  }
-  fsumSnapPasses++;
-  if (fsumSnapPasses > 6){ fsumSnapPasses = 0; return; }
-  fsumSnapAnimate(t, n.target);
-  fsumSnapTimer = setTimeout(fsumSnapSettle, 300);
+  if (!n || n.dist > n.maxW / 2 + 10) return;
+  if (n.dist < 1){ fsumSnapAnimDone = true; fsumSnapLandedAt = Date.now(); fsumSnapArmDriftCheck(t); return; }
+  fsumSnapAnimDone = false;
+  fsumSnapAnimate(t, n.target); /* its completion arms the drift check */
+}
+function fsumSnapArmDriftCheck(t){
+  if (fsumSnapCheck) clearTimeout(fsumSnapCheck);
+  fsumSnapCheck = setTimeout(function(){
+    fsumSnapCheck = null;
+    if (!fsumSnapAnimDone) return;
+    if (Date.now() < fsumSnapSuppressUntil) return;
+    if (typeof fsumSeg !== 'undefined' && fsumSeg) return;
+    var n = fsumSnapNearest(t);
+    if (!n) return;
+    if (n.dist > 3) t.scrollLeft = n.target;
+  }, 320);
 }
 function fsumSnapAnimate(t, target){
   if (fsumSnapAnim) cancelAnimationFrame(fsumSnapAnim.raf);
@@ -1857,20 +1867,23 @@ function fsumSnapAnimate(t, target){
     var v = (k >= 1) ? target : start + (target - start) * e;
     t.scrollLeft = v; lastSet = v;
     if (k < 1) anim.raf = requestAnimationFrame(step);
-    else fsumSnapAnim = null;
+    else { fsumSnapAnim = null; fsumSnapAnimDone = true; fsumSnapLandedAt = Date.now(); fsumSnapArmDriftCheck(t); }
   };
   anim.raf = requestAnimationFrame(step);
 }
 (function(){
   var t = document.getElementById('filtersum-text'); if(!t) return;
   t.addEventListener('scroll', function(){
-    if (fsumSnapTimer || fsumSnapAnim || fsumSnapPasses > 0) return;
+    if (fsumSnapTimer || fsumSnapAnim || fsumSnapCheck) return;
+    if (fsumSnapLandedAt && Date.now() - fsumSnapLandedAt < 800) return; /* the landing closed it; late drift is left alone */
     fsumSnapTimer = setTimeout(fsumSnapSettle, 140);
   }, { passive: true });
   var abandon = function(){
     if (fsumSnapTimer){ clearTimeout(fsumSnapTimer); fsumSnapTimer = null; }
+    if (fsumSnapCheck){ clearTimeout(fsumSnapCheck); fsumSnapCheck = null; }
     if (fsumSnapAnim){ cancelAnimationFrame(fsumSnapAnim.raf); fsumSnapAnim = null; }
-    fsumSnapPasses = 0;
+    fsumSnapAnimDone = false;
+    fsumSnapLandedAt = 0;
   };
   t.addEventListener('pointerdown', abandon, { passive: true });
   t.addEventListener('touchstart', abandon, { passive: true });
@@ -3187,7 +3200,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310345';
+var BUILD = '202612310353';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
