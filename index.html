@@ -1780,66 +1780,64 @@ function placeFsumMenu(){
   menu.scrollLeft = 0;
 }
 (function(){ var t = document.getElementById('filtersum-text'); if(t) t.addEventListener('scroll', placeFsumMenu); window.addEventListener('resize', placeFsumMenu); })();
-/* Ribbon detent (Dave, Dec 30, 2026): a lighter cousin of the page
-   detent for the minibar's sideways scroll. The ribbon tracks the
-   finger freely — no hold, no re-arm, no resistance — and once the
-   scroll has rested ~140 ms it settles with a short smooth ease
-   onto the nearest pill's leading edge, provided that edge is
-   within half the widest pill (the ribbon's own proximity: any rest
-   point qualifies, but the ease never travels far). A fresh touch
-   or wheel abandons a pending settle outright. Reduced-motion
-   readers get none of it, matching the page detent. Scripted
-   rather than CSS scroll-snap for one reason: the settle may only
-   follow a genuine scroll. A pill-menu change is not a scroll and
-   must never drag the ribbon to a boundary, but the re-render's
-   position restore IS a programmatic scroll, which CSS snap
-   cannot tell apart from a flick — this code can, via the
-   suppression stamp renderFilterSummary leaves when it restores,
-   and it also stays out of the way while a menu is open. */
+/* Ribbon detent \u2014 the magnet (Dave, Dec 30, 2026): "It should
+   feel like a magnet." As the ribbon's sideways scroll decays
+   into a pill stop's capture range, the stop draws it in: the
+   settle begins while the scroll is still decaying (tracked
+   from the scroll events' own velocity), not after a dead rest,
+   and the ease is a draw \u2014 easeOutQuint, quick to pull in and
+   firm to land \u2014 one continuous motion onto the pill's leading
+   edge, exactly, with no crossing. Once captured it holds (his
+   ruling: the first point is good): no second movement, no
+   correction pass; the only safeguard is one instant,
+   unanimated adjustment for genuine drift arriving within
+   ~320 ms of the landing, and later drift is left alone.
+   Outside the capture range (half the widest pill + 10 px) the
+   ribbon rests where it was left. Scripted rather than CSS
+   scroll-snap: a pill-menu change is not a scroll and must
+   never drag the ribbon, but the re-render's position restore
+   IS a programmatic scroll, which CSS snap cannot tell apart
+   from a flick \u2014 this code can, via the suppression stamp
+   renderFilterSummary leaves when it restores. A fresh touch
+   or wheel abandons a pending capture outright, and
+   reduced-motion readers get none of it. */
 var fsumSnapTimer = null, fsumSnapSuppressUntil = 0, fsumSnapAnim = null, fsumSnapCheck = null, fsumSnapAnimDone = false, fsumSnapLandedAt = 0;
+var fsumVelX = null, fsumVelT = 0, fsumVel = 0, fsumPointerDown = false;
 function fsumSnapNearest(t){
-  var tr = t.getBoundingClientRect(), cur = t.scrollLeft, best = null, bestD = 1e9, maxW = 0;
-  t.querySelectorAll('.fsum-pill').forEach(function(p){
-    var r = p.getBoundingClientRect();
+  var pills = t.querySelectorAll('.fsum-pill');
+  if (!pills.length) return null;
+  var tr = t.getBoundingClientRect(), cur = t.scrollLeft, best = null, maxW = 0;
+  for (var i = 0; i < pills.length; i++){
+    var r = pills[i].getBoundingClientRect();
     if (r.width > maxW) maxW = r.width;
     var target = cur + (r.left - tr.left);
+    target = Math.max(0, Math.min(target, t.scrollWidth - t.clientWidth));
     var d = Math.abs(target - cur);
-    if (d < bestD){ bestD = d; best = target; }
-  });
-  return (best == null) ? null : { target: Math.round(best), dist: bestD, maxW: maxW };
+    if (!best || d < best.dist) best = { target: target, dist: d };
+  }
+  best.maxW = maxW;
+  return best;
 }
-/* The settle is one ease and done (Dave, Dec 30, 2026: the
-   convergence loop's extra pass "scrolls a bit more, which is
-   unnecessary — the first point is good"). The first ease lands
-   on the pill's edge and the sequence closes there. What the
-   loop got wrong: it re-measured the landing with the same
-   rect arithmetic that has a pixel or two of play in it, read
-   its own correct landing as an error, and eased again. One
-   silent safeguard remains for genuine late drift (an iOS
-   momentum tail adding real travel after the ease): ~320 ms
-   after a completed landing, a single check re-measures; a
-   deviation of 3 px or less is measurement noise and is left
-   alone, anything larger is corrected with ONE instant,
-   unanimated adjustment — never a second ease. If the ease
-   was abandoned mid-flight (the reader or momentum owns the
-   ribbon), the check does nothing at all. */
-function fsumSnapSettle(){
-  fsumSnapTimer = null;
-  var t = document.getElementById('filtersum-text'); if(!t) return;
-  if (Date.now() < fsumSnapSuppressUntil) return;
-  if (typeof fsumSeg !== 'undefined' && fsumSeg) return;
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  /* A completed landing closes the matter (Dave's ruling): for
-     700 ms after one, no new settle starts — late drift in that
-     window is left where it lies rather than eased after. A
-     fresh touch or wheel clears the window (see abandon), so a
-     deliberate new flick is never suppressed. */
-  if (fsumSnapLandedAt && Date.now() - fsumSnapLandedAt < 700) return;
-  var n = fsumSnapNearest(t);
-  if (!n || n.dist > n.maxW / 2 + 10) return;
+function fsumSnapReady(t){
+  if (!t) return false;
+  if (Date.now() < fsumSnapSuppressUntil) return false;
+  if (typeof fsumSeg !== 'undefined' && fsumSeg) return false;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  return true;
+}
+function fsumSnapBegin(t, n){
   if (n.dist < 1){ fsumSnapAnimDone = true; fsumSnapLandedAt = Date.now(); fsumSnapArmDriftCheck(t); return; }
   fsumSnapAnimDone = false;
   fsumSnapAnimate(t, n.target); /* its completion arms the drift check */
+}
+function fsumSnapSettle(){
+  fsumSnapTimer = null;
+  var t = document.getElementById('filtersum-text'); if(!t) return;
+  if (!fsumSnapReady(t) || fsumPointerDown) return;
+  if (fsumSnapLandedAt && Date.now() - fsumSnapLandedAt < 700) return;
+  var n = fsumSnapNearest(t);
+  if (!n || n.dist > n.maxW / 2 + 10) return;
+  fsumSnapBegin(t, n);
 }
 function fsumSnapArmDriftCheck(t){
   if (fsumSnapCheck) clearTimeout(fsumSnapCheck);
@@ -1856,14 +1854,15 @@ function fsumSnapArmDriftCheck(t){
 function fsumSnapAnimate(t, target){
   if (fsumSnapAnim) cancelAnimationFrame(fsumSnapAnim.raf);
   var start = t.scrollLeft, started = null, lastSet = start;
+  var dur = Math.max(140, Math.min(320, 120 + Math.abs(target - start) * 1.4));
   var anim = { raf: 0 };
   fsumSnapAnim = anim;
   var step = function(ts){
     if (fsumSnapAnim !== anim) return;
     if (Math.abs(t.scrollLeft - lastSet) > 2){ fsumSnapAnim = null; return; }
     if (started == null) started = ts;
-    var k = Math.min(1, (ts - started) / 200);
-    var e = 1 - Math.pow(1 - k, 3);
+    var k = Math.min(1, (ts - started) / dur);
+    var e = 1 - Math.pow(1 - k, 5); /* easeOutQuint: the draw, then the firm landing */
     var v = (k >= 1) ? target : start + (target - start) * e;
     t.scrollLeft = v; lastSet = v;
     if (k < 1) anim.raf = requestAnimationFrame(step);
@@ -1872,10 +1871,24 @@ function fsumSnapAnimate(t, target){
   anim.raf = requestAnimationFrame(step);
 }
 (function(){
-  var t = document.getElementById('filtersum-text'); if(!t) return;
+  var t = document.getElementById('filtersum-text');
+  if (!t) return;
   t.addEventListener('scroll', function(){
+    var now = Date.now(), x = t.scrollLeft;
+    if (fsumVelX != null && now > fsumVelT){
+      var vi = (x - fsumVelX) / (now - fsumVelT);
+      fsumVel = 0.65 * vi + 0.35 * fsumVel;
+    }
+    fsumVelX = x; fsumVelT = now;
     if (fsumSnapTimer || fsumSnapAnim || fsumSnapCheck) return;
-    if (fsumSnapLandedAt && Date.now() - fsumSnapLandedAt < 800) return; /* the landing closed it; late drift is left alone */
+    if (fsumSnapLandedAt && now - fsumSnapLandedAt < 800) return; /* the landing closed it; late drift is left alone */
+    /* Magnetic capture: the scroll has decayed into the stop's
+       range, so the stop takes it from here \u2014 one motion, begun
+       now, not after a dead rest. */
+    if (!fsumPointerDown && Math.abs(fsumVel) <= 0.15 && fsumSnapReady(t)){
+      var n = fsumSnapNearest(t);
+      if (n && n.dist >= 1 && n.dist <= n.maxW / 2 + 10){ fsumSnapBegin(t, n); return; }
+    }
     fsumSnapTimer = setTimeout(fsumSnapSettle, 140);
   }, { passive: true });
   var abandon = function(){
@@ -1884,10 +1897,13 @@ function fsumSnapAnimate(t, target){
     if (fsumSnapAnim){ cancelAnimationFrame(fsumSnapAnim.raf); fsumSnapAnim = null; }
     fsumSnapAnimDone = false;
     fsumSnapLandedAt = 0;
+    fsumVel = 0;
   };
-  t.addEventListener('pointerdown', abandon, { passive: true });
+  t.addEventListener('pointerdown', function(){ fsumPointerDown = true; abandon(); });
   t.addEventListener('touchstart', abandon, { passive: true });
   t.addEventListener('wheel', abandon, { passive: true });
+  window.addEventListener('pointerup', function(){ fsumPointerDown = false; });
+  window.addEventListener('pointercancel', function(){ fsumPointerDown = false; });
 })();
 function closeFsumMenu(){ fsumSeg = null; var m = document.getElementById('fsum-menu'); if(m) m.hidden = true; paintFsumOpen(); }
 function toggleFsumMenu(seg){ if(fsumSeg === seg){ closeFsumMenu(); } else { showFsumMenu(seg); } }
@@ -3200,7 +3216,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310353';
+var BUILD = '202612310356';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
