@@ -1781,7 +1781,38 @@ function fsumSnapSettle(){
   });
   if (best == null || bestD < 1) return;
   if (bestD > maxW / 2 + 10) return;
-  t.scrollTo({ left: Math.round(best), behavior: 'smooth' });
+  fsumSnapAnimate(t, Math.round(best));
+}
+/* The settle's ease is hand-driven, not the platform's smooth
+   scroll (Dave, Dec 30, 2026: on iOS the second pill overshot
+   slightly and came back). The target arithmetic was verified
+   exact; the pass-and-return lives in the native animation —
+   residual flick momentum can carry the ribbon past the edge
+   before the platform ease brings it back, and WebKit's smooth
+   scroll is a spring the page does not control. This animation
+   is monotonic by construction (easeOutCubic approaches the
+   target and cannot cross it), lands on the exact pixel, and
+   abandons itself the moment the ribbon's actual position
+   leaves the animation's own path — momentum or a finger
+   moving it ends the settle instead of fighting it. */
+var fsumSnapAnim = null;
+function fsumSnapAnimate(t, target){
+  if (fsumSnapAnim) cancelAnimationFrame(fsumSnapAnim.raf);
+  var start = t.scrollLeft, started = null, lastSet = start;
+  var anim = { raf: 0 };
+  fsumSnapAnim = anim;
+  var step = function(ts){
+    if (fsumSnapAnim !== anim) return;
+    if (Math.abs(t.scrollLeft - lastSet) > 2){ fsumSnapAnim = null; return; }
+    if (started == null) started = ts;
+    var k = Math.min(1, (ts - started) / 220);
+    var e = 1 - Math.pow(1 - k, 3);
+    var v = (k >= 1) ? target : start + (target - start) * e;
+    t.scrollLeft = v; lastSet = v;
+    if (k < 1) anim.raf = requestAnimationFrame(step);
+    else fsumSnapAnim = null;
+  };
+  anim.raf = requestAnimationFrame(step);
 }
 (function(){
   var t = document.getElementById('filtersum-text'); if(!t) return;
@@ -1789,7 +1820,7 @@ function fsumSnapSettle(){
     if (fsumSnapTimer) clearTimeout(fsumSnapTimer);
     fsumSnapTimer = setTimeout(fsumSnapSettle, 140);
   }, { passive: true });
-  var abandon = function(){ if (fsumSnapTimer){ clearTimeout(fsumSnapTimer); fsumSnapTimer = null; } };
+  var abandon = function(){ if (fsumSnapTimer){ clearTimeout(fsumSnapTimer); fsumSnapTimer = null; } if (fsumSnapAnim){ cancelAnimationFrame(fsumSnapAnim.raf); fsumSnapAnim = null; } };
   t.addEventListener('pointerdown', abandon, { passive: true });
   t.addEventListener('touchstart', abandon, { passive: true });
   t.addEventListener('wheel', abandon, { passive: true });
@@ -3105,7 +3136,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310309';
+var BUILD = '202612310317';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
