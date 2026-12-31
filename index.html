@@ -60,10 +60,7 @@ h1{font-family:Georgia,serif;font-size:clamp(38px,6vw,64px);line-height:.95;marg
   color:var(--ink);cursor:pointer;text-align:left;min-height:44px;font-family:Inter,system-ui,sans-serif;
   box-shadow:none;pointer-events:none;transition:transform .24s ease}
 .filtersum.show{transform:translate(-50%,0);pointer-events:auto}
-.filtersum-text{flex:1 1 auto;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;font-weight:600;background:transparent;border:none;padding:0 0 0 26px;box-shadow:none;min-width:0}
-/* The 26px left padding is the fade gradient's width (Dave, Dec 30, 2026):
-   a landed pill's left edge rests at the gradient's right edge, fully
-   clear of the fade \u2014 the first pill included, at scroll position 0. */
+.filtersum-text{flex:1 1 auto;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;font-weight:600;background:transparent;border:none;padding:0;box-shadow:none;min-width:0}
 .filtersum.fs-fit1 .filtersum-text{font-size:12.5px}
 .filtersum.fs-fit2 .filtersum-text{font-size:11px}
 .filtersum-cta{flex:none;display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--rust);
@@ -1453,7 +1450,6 @@ function activeFilterCount(){
 function settleMinibar(keepRibbon){
   var t = document.getElementById('filtersum-text');
   if(t && !keepRibbon) t.scrollLeft = 0;
-  if(t){ fsumRestX = keepRibbon ? t.scrollLeft : 0; updateFsumFades(); }
   /* At the notch the bar belongs in its stuck state. Its scroll-driven
      show rule fires in a band the page passes through on a manual
      arrival, but a programmatic landing can stop inside the neutral
@@ -1605,7 +1601,7 @@ window.addEventListener('scroll', function(){
        while sitting at the notch — pill-menu changes made there
        keep the ribbon where it sits. */
     var ft2 = document.getElementById('filtersum-text');
-    if (ft2) { ft2.scrollLeft = 0; fsumRestX = 0; updateFsumFades(); }
+    if (ft2) ft2.scrollLeft = 0;
     /* The clamp is a landing on the notch, so the bar is presented
        too (Dave, Dec 30, 2026). The notch sits in the bar's neutral
        band by design, so the scroll rule alone never re-shows a bar
@@ -1688,7 +1684,7 @@ function renderFilterSummary(){
   var extras = [];
   if(extras.length) html += '<span class="fsum-extras"><span class="pill-label">' + esc(extras.join(' \u00B7 ')) + '</span></span>';
   t.innerHTML = html;
-  if(keepX){ t.scrollLeft = keepX; fsumSnapSuppressUntil = Date.now() + 350; } /* a restore is not a scroll: the ribbon detent must not treat it as one */
+  if(keepX){ t.scrollLeft = keepX; }
   t.querySelectorAll('.fsum-pill').forEach(function(p){
     p.addEventListener('click', function(ev){ ev.stopPropagation(); toggleFsumMenu(p.getAttribute('data-seg')); });
   });
@@ -1715,11 +1711,6 @@ function updateFsumFades(){
   }
   var max = t.scrollWidth - t.clientWidth;
   var L = max > 1 && t.scrollLeft > 1, R = max > 1 && t.scrollLeft < max - 1;
-  /* Zero overlap at rest (Dave, Dec 30, 2026): while the ribbon sits on a
-     landed stop, the left fade does not paint at all \u2014 no part of the
-     target pill, shadow included, is ever under the gradient. The fade
-     returns the moment the ribbon moves off the stop. */
-  if (fsumRestX !== null && Math.abs(t.scrollLeft - fsumRestX) < 0.6) L = false;
   t.classList.toggle('fade-l', L && !R);
   t.classList.toggle('fade-r', R && !L);
   t.classList.toggle('fade-lr', L && R);
@@ -1795,149 +1786,6 @@ function placeFsumMenu(){
   menu.scrollLeft = 0;
 }
 (function(){ var t = document.getElementById('filtersum-text'); if(t) t.addEventListener('scroll', placeFsumMenu); window.addEventListener('resize', placeFsumMenu); })();
-/* Ribbon detent \u2014 the magnet (Dave, Dec 30, 2026): "It should
-   feel like a magnet." As the ribbon's sideways scroll decays
-   into a pill stop's capture range, the stop draws it in: the
-   settle begins while the scroll is still decaying (tracked
-   from the scroll events' own velocity), not after a dead rest,
-   and the ease is a draw \u2014 easeOutQuint, quick to pull in and
-   firm to land \u2014 one continuous motion onto the pill's leading
-   edge, exactly, with no crossing. Once captured it holds (his
-   ruling: the first point is good): no second movement, no
-   correction pass; the only safeguard is one instant,
-   unanimated adjustment for genuine drift arriving within
-   ~320 ms of the landing, and later drift is left alone.
-   Outside the capture range (half the widest pill + 10 px) the
-   ribbon rests where it was left. Scripted rather than CSS
-   scroll-snap: a pill-menu change is not a scroll and must
-   never drag the ribbon, but the re-render's position restore
-   IS a programmatic scroll, which CSS snap cannot tell apart
-   from a flick \u2014 this code can, via the suppression stamp
-   renderFilterSummary leaves when it restores. A fresh touch
-   or wheel abandons a pending capture outright, and
-   reduced-motion readers get none of it. */
-var fsumSnapTimer = null, fsumSnapSuppressUntil = 0, fsumSnapAnim = null, fsumSnapCheck = null, fsumSnapAnimDone = false, fsumSnapLandedAt = 0;
-var fsumVelX = null, fsumVelT = 0, fsumVel = 0, fsumPointerDown = false;
-var FSUM_FADE = 26;
-var fsumRestX = null; /* the scroll position the ribbon last settled on; while it sits there, updateFsumFades keeps the left fade lifted (zero overlap) */ /* the left fade gradient's rendered width, px \u2014 a stop is the pill's edge at the gradient's right edge (Dave, Dec 30, 2026) */
-function fsumSnapNearest(t){
-  var pills = t.querySelectorAll('.fsum-pill');
-  if (!pills.length) return null;
-  var tr = t.getBoundingClientRect(), cur = t.scrollLeft, best = null, maxW = 0;
-  for (var i = 0; i < pills.length; i++){
-    var r = pills[i].getBoundingClientRect();
-    if (r.width > maxW) maxW = r.width;
-    var target = cur + (r.left - tr.left) - FSUM_FADE; /* land the edge at the gradient's right edge, not under it */
-    target = Math.max(0, Math.min(target, t.scrollWidth - t.clientWidth));
-    var d = Math.abs(target - cur);
-    if (!best || d < best.dist) best = { target: target, dist: d };
-  }
-  best.maxW = maxW;
-  return best;
-}
-function fsumSnapReady(t){
-  if (!t) return false;
-  if (Date.now() < fsumSnapSuppressUntil) return false;
-  if (typeof fsumSeg !== 'undefined' && fsumSeg) return false;
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  return true;
-}
-function fsumSnapBegin(t, n){
-  if (n.dist < 1){ fsumSnapAnimDone = true; fsumSnapLandedAt = Date.now(); fsumRestX = t.scrollLeft; updateFsumFades(); fsumSnapArmDriftCheck(t); return; }
-  fsumSnapAnimDone = false;
-  fsumSnapAnimate(t, n.target); /* its completion arms the drift check */
-}
-function fsumSnapSettle(){
-  fsumSnapTimer = null;
-  var t = document.getElementById('filtersum-text'); if(!t) return;
-  if (!fsumSnapReady(t) || fsumPointerDown) return;
-  if (fsumSnapLandedAt && Date.now() - fsumSnapLandedAt < 700) return;
-  var n = fsumSnapNearest(t);
-  if (!n || n.dist > n.maxW / 2 + 10) return;
-  fsumSnapBegin(t, n);
-}
-function fsumSnapArmDriftCheck(t){
-  if (fsumSnapCheck) clearTimeout(fsumSnapCheck);
-  /* A watch, not a single look (Dave, Dec 30, 2026: the leftward flick
-     stranded past its stop while the rightward one landed true). A
-     momentum tail that outlives the old one-shot check \u2014 longer in the
-     flick's primary direction \u2014 moved the ribbon after the check had
-     fired, and the landing window then refused every later settle, so it
-     rested wherever the tail died. The watch re-reads every 250 ms for
-     ~2 s; only a STABLE reading (the tail has died) that sits off the
-     stop earns the single instant correction. A true landing reads
-     stable and on-stop at the first check and is never touched: the
-     first landing stays final, in both directions. */
-  var lastX = t.scrollLeft, checks = 0;
-  var step = function(){
-    fsumSnapCheck = null;
-    if (!fsumSnapAnimDone) return;
-    if (Date.now() < fsumSnapSuppressUntil) return;
-    if (typeof fsumSeg !== 'undefined' && fsumSeg) return;
-    checks++;
-    var x = t.scrollLeft;
-    if (x !== lastX){ lastX = x; if (checks < 8) fsumSnapCheck = setTimeout(step, 250); return; }
-    var n = fsumSnapNearest(t);
-    if (!n) return;
-    if (n.dist > 1 && n.dist <= n.maxW / 2 + 10) { t.scrollLeft = n.target; fsumRestX = n.target; updateFsumFades(); }
-  };
-  fsumSnapCheck = setTimeout(step, 300);
-}
-function fsumSnapAnimate(t, target){
-  if (fsumSnapAnim) cancelAnimationFrame(fsumSnapAnim.raf);
-  var start = t.scrollLeft, started = null, lastSet = start;
-  var dur = Math.max(140, Math.min(320, 120 + Math.abs(target - start) * 1.4));
-  var anim = { raf: 0 };
-  fsumSnapAnim = anim;
-  var step = function(ts){
-    if (fsumSnapAnim !== anim) return;
-    if (Math.abs(t.scrollLeft - lastSet) > 2){ fsumSnapAnim = null; return; }
-    if (started == null) started = ts;
-    var k = Math.min(1, (ts - started) / dur);
-    var e = 1 - Math.pow(1 - k, 5); /* easeOutQuint: the draw, then the firm landing */
-    var v = (k >= 1) ? target : start + (target - start) * e;
-    t.scrollLeft = v; lastSet = v;
-    if (k < 1) anim.raf = requestAnimationFrame(step);
-    else { fsumSnapAnim = null; fsumSnapAnimDone = true; fsumSnapLandedAt = Date.now(); fsumRestX = target; updateFsumFades(); fsumSnapArmDriftCheck(t); }
-  };
-  anim.raf = requestAnimationFrame(step);
-}
-(function(){
-  var t = document.getElementById('filtersum-text');
-  if (!t) return;
-  t.addEventListener('scroll', function(){
-    var now = Date.now(), x = t.scrollLeft;
-    if (fsumVelX != null && now > fsumVelT){
-      var vi = (x - fsumVelX) / (now - fsumVelT);
-      fsumVel = 0.65 * vi + 0.35 * fsumVel;
-    }
-    fsumVelX = x; fsumVelT = now;
-    if (fsumSnapTimer || fsumSnapAnim || fsumSnapCheck) return;
-    if (fsumSnapLandedAt && now - fsumSnapLandedAt < 800) return; /* the landing closed it; late drift is left alone */
-    /* Magnetic capture: the scroll has decayed into the stop's
-       range, so the stop takes it from here \u2014 one motion, begun
-       now, not after a dead rest. */
-    if (!fsumPointerDown && Math.abs(fsumVel) <= 0.15 && fsumSnapReady(t)){
-      var n = fsumSnapNearest(t);
-      if (n && n.dist >= 1 && n.dist <= n.maxW / 2 + 10){ fsumSnapBegin(t, n); return; }
-    }
-    fsumSnapTimer = setTimeout(fsumSnapSettle, 140);
-  }, { passive: true });
-  var abandon = function(){
-    if (fsumSnapTimer){ clearTimeout(fsumSnapTimer); fsumSnapTimer = null; }
-    if (fsumSnapCheck){ clearTimeout(fsumSnapCheck); fsumSnapCheck = null; }
-    if (fsumSnapAnim){ cancelAnimationFrame(fsumSnapAnim.raf); fsumSnapAnim = null; }
-    fsumSnapAnimDone = false;
-    fsumSnapLandedAt = 0;
-    fsumVel = 0;
-    if (fsumRestX !== null){ fsumRestX = null; updateFsumFades(); }
-  };
-  t.addEventListener('pointerdown', function(){ fsumPointerDown = true; abandon(); });
-  t.addEventListener('touchstart', abandon, { passive: true });
-  t.addEventListener('wheel', abandon, { passive: true });
-  window.addEventListener('pointerup', function(){ fsumPointerDown = false; });
-  window.addEventListener('pointercancel', function(){ fsumPointerDown = false; });
-})();
 function closeFsumMenu(){ fsumSeg = null; var m = document.getElementById('fsum-menu'); if(m) m.hidden = true; paintFsumOpen(); }
 function toggleFsumMenu(seg){ if(fsumSeg === seg){ closeFsumMenu(); } else { showFsumMenu(seg); } }
 function applyFsumPick(seg, v){
@@ -1997,7 +1845,7 @@ function onMinibarScroll(){
       if(!bar.classList.contains('show')){
         bar.classList.add('show');
         var ft = document.getElementById('filtersum-text');
-        if(ft) { ft.scrollLeft = 0; fsumRestX = 0; updateFsumFades(); }
+        if(ft) ft.scrollLeft = 0;
       }
     }
     else if(bottom > 140){ bar.classList.remove('show'); closeFsumMenu(); }
@@ -3249,7 +3097,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310444';
+var BUILD = '202612310448';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
