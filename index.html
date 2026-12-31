@@ -1574,7 +1574,7 @@ function scrollToResultsTop(){
    their own scroll never triggers it, and a single-event jump over
    120 px (scrollbar drag, keyboard leap) is never a detent either.
    Reduced-motion readers get no hold. */
-var detentPrevY = window.scrollY || 0, detentArmed = true, detentHolding = false, detentProgUntil = 0, detentRestTimer = null, detentLanding = false;
+var detentPrevY = window.scrollY || 0, detentArmed = true, detentHolding = false, detentProgUntil = 0, detentRestTimer = null, detentLanding = false, detentHoldTimer = null, detentHoldY = null, detentHoldSince = 0;
 function detentLandingY(){
   /* The notch position (Dave, Dec 29, 2026, per his screenshot): the
      scroll offset where the results line sits directly beneath the
@@ -1611,16 +1611,32 @@ function detentDisarmIfPast(){
   if ((window.scrollY || 0) >= L - 2) detentArmed = false;
 }
 window.addEventListener('pageshow', function(){ detentDisarmIfPast(); setTimeout(detentDisarmIfPast, 300); });
+/* The pin must be INSTANT: window.scrollTo obeys the page's CSS
+   smooth scrolling, so an animated pin never actually pinned \u2014 it
+   restarted a ~300 ms ease on every scroll event during the hold and
+   fought the reader's momentum, wobbling around the notch (Dave's
+   M2 Air, Dec 30, 2026: the detent stuttered ~3 times per hit). Pin
+   with the behavior forced to auto, the trick showDetail uses. */
+function detentPinTo(y){ var de = document.documentElement; var prev = de.style.scrollBehavior; de.style.scrollBehavior = 'auto'; window.scrollTo(0, y); de.style.scrollBehavior = prev; }
+/* The hold releases 200 ms after the LAST scroll event seen during
+   it, not 200 ms after the catch: under trackpad momentum the fixed
+   timer released the page into a still-flowing stream, and the
+   fighting tugs repeated. Re-arming the release on each event makes
+   one gesture get exactly one catch; past ~1 s the release is no
+   longer re-armed, so a reader who keeps pushing against the pin is
+   never held indefinitely. */
+function detentArmHoldRelease(){ if (detentHoldTimer) clearTimeout(detentHoldTimer); detentHoldTimer = setTimeout(function(){ detentHolding = false; detentHoldTimer = null; detentHoldY = null; }, 200); }
+
 window.addEventListener('scroll', function(){
   var y = window.scrollY || 0;
-  if (detentHolding){ var L0 = detentLandingY(); if (L0 != null && Math.abs(y - L0) > 1) window.scrollTo(0, L0); detentPrevY = y; return; }
+  if (detentHolding){ if (detentHoldY != null && Math.abs(y - detentHoldY) > 1) detentPinTo(detentHoldY); if (Date.now() - detentHoldSince < 1000) detentArmHoldRelease(); detentPrevY = y; return; }
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){ detentPrevY = y; return; }
   var L = detentLandingY(); if (L == null){ detentPrevY = y; return; }
   var crossed = (detentPrevY < L && y >= L) || (detentPrevY > L && y <= L);
   var jumped = Math.abs(y - detentPrevY) > 120;
   if (detentArmed && crossed && !jumped && Date.now() > detentProgUntil){
-    detentArmed = false; detentHolding = true;
-    window.scrollTo(0, L);
+    detentArmed = false; detentHolding = true; detentHoldY = L; detentHoldSince = Date.now();
+    detentPinTo(L);
     /* Arriving at the notch presents the ribbon from its start
        (Dave, Dec 30, 2026) — the manual-arrival half of the rule
        whose other half is the stuck-transition reset in
@@ -1645,7 +1661,7 @@ window.addEventListener('scroll', function(){
     var bar3 = document.getElementById('filtersum');
     if (bar3 && !bar3.classList.contains('show')) bar3.classList.add('show');
     if (navigator.vibrate){ try{ navigator.vibrate(10); }catch(e){} }
-    setTimeout(function(){ detentHolding = false; }, 200);
+    detentArmHoldRelease();
   }
   if (!detentArmed && !detentLanding && Math.abs(y - L) > 160) detentArmed = true;
   /* Resting on the notch with the bar hidden is an arrival that
@@ -3129,7 +3145,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310555';
+var BUILD = '202612310634';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
