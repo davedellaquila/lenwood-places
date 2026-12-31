@@ -1497,16 +1497,23 @@ function landOnNotch(){
      page has scrolled 160 px away; a programmatic landing now leaves
      exactly that state, so departing it scrolls freely in either
      direction and the catch returns only after a real scroll back in
-     from beyond the re-arm distance. */
+     from beyond the re-arm distance. The animation itself travels
+     more than 160 px from the notch, and its scroll events were
+     re-arming the detent mid-flight \u2014 the disarm did not survive
+     the landing on Dave's phone (Dec 30, 2026: his first drag still
+     clamped). detentLanding holds the re-arm off for the whole
+     settle window, and the loop's end re-asserts the disarm. */
   detentArmed = false;
   var keepRibbon = (Date.now() - landPreserveAt) < 2000;
   requestAnimationFrame(function(){ requestAnimationFrame(function(){
     var y = detentLandingY(); if (y == null) return;
     window.scrollTo({top: y, behavior: 'smooth'});
     settleMinibar(keepRibbon);
+    detentLanding = true;
     if(landTimer) clearInterval(landTimer);
     var started = Date.now(), lastCur = -1;
     var cancel = function(){ if(landTimer){ clearInterval(landTimer); landTimer = null; }
+      detentLanding = false; detentArmed = false;
       window.removeEventListener('pointerdown', cancel); window.removeEventListener('wheel', cancel); window.removeEventListener('touchstart', cancel); };
     window.addEventListener('pointerdown', cancel, { passive: true });
     window.addEventListener('wheel', cancel, { passive: true });
@@ -1573,7 +1580,7 @@ function scrollToResultsTop(){
    their own scroll never triggers it, and a single-event jump over
    120 px (scrollbar drag, keyboard leap) is never a detent either.
    Reduced-motion readers get no hold. */
-var detentPrevY = window.scrollY || 0, detentArmed = true, detentHolding = false, detentProgUntil = 0, detentRestTimer = null;
+var detentPrevY = window.scrollY || 0, detentArmed = true, detentHolding = false, detentProgUntil = 0, detentRestTimer = null, detentLanding = false;
 function detentLandingY(){
   /* The notch position (Dave, Dec 29, 2026, per his screenshot): the
      scroll offset where the results line sits directly beneath the
@@ -1646,7 +1653,7 @@ window.addEventListener('scroll', function(){
     if (navigator.vibrate){ try{ navigator.vibrate(10); }catch(e){} }
     setTimeout(function(){ detentHolding = false; }, 200);
   }
-  if (!detentArmed && Math.abs(y - L) > 160) detentArmed = true;
+  if (!detentArmed && !detentLanding && Math.abs(y - L) > 160) detentArmed = true;
   /* Resting on the notch with the bar hidden is an arrival that
      missed its presentation (the overshoot-and-drift-back path —
      no clamp fired). Present it once the scroll has been quiet
@@ -3128,7 +3135,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310504';
+var BUILD = '202612310512';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
