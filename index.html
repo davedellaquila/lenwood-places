@@ -1453,6 +1453,7 @@ function activeFilterCount(){
 function settleMinibar(keepRibbon){
   var t = document.getElementById('filtersum-text');
   if(t && !keepRibbon) t.scrollLeft = 0;
+  if(t){ fsumRestX = keepRibbon ? t.scrollLeft : 0; updateFsumFades(); }
   /* At the notch the bar belongs in its stuck state. Its scroll-driven
      show rule fires in a band the page passes through on a manual
      arrival, but a programmatic landing can stop inside the neutral
@@ -1604,7 +1605,7 @@ window.addEventListener('scroll', function(){
        while sitting at the notch — pill-menu changes made there
        keep the ribbon where it sits. */
     var ft2 = document.getElementById('filtersum-text');
-    if (ft2) ft2.scrollLeft = 0;
+    if (ft2) { ft2.scrollLeft = 0; fsumRestX = 0; updateFsumFades(); }
     /* The clamp is a landing on the notch, so the bar is presented
        too (Dave, Dec 30, 2026). The notch sits in the bar's neutral
        band by design, so the scroll rule alone never re-shows a bar
@@ -1714,6 +1715,11 @@ function updateFsumFades(){
   }
   var max = t.scrollWidth - t.clientWidth;
   var L = max > 1 && t.scrollLeft > 1, R = max > 1 && t.scrollLeft < max - 1;
+  /* Zero overlap at rest (Dave, Dec 30, 2026): while the ribbon sits on a
+     landed stop, the left fade does not paint at all \u2014 no part of the
+     target pill, shadow included, is ever under the gradient. The fade
+     returns the moment the ribbon moves off the stop. */
+  if (fsumRestX !== null && Math.abs(t.scrollLeft - fsumRestX) < 0.6) L = false;
   t.classList.toggle('fade-l', L && !R);
   t.classList.toggle('fade-r', R && !L);
   t.classList.toggle('fade-lr', L && R);
@@ -1812,7 +1818,8 @@ function placeFsumMenu(){
    reduced-motion readers get none of it. */
 var fsumSnapTimer = null, fsumSnapSuppressUntil = 0, fsumSnapAnim = null, fsumSnapCheck = null, fsumSnapAnimDone = false, fsumSnapLandedAt = 0;
 var fsumVelX = null, fsumVelT = 0, fsumVel = 0, fsumPointerDown = false;
-var FSUM_FADE = 26; /* the left fade gradient's rendered width, px \u2014 a stop is the pill's edge at the gradient's right edge (Dave, Dec 30, 2026) */
+var FSUM_FADE = 26;
+var fsumRestX = null; /* the scroll position the ribbon last settled on; while it sits there, updateFsumFades keeps the left fade lifted (zero overlap) */ /* the left fade gradient's rendered width, px \u2014 a stop is the pill's edge at the gradient's right edge (Dave, Dec 30, 2026) */
 function fsumSnapNearest(t){
   var pills = t.querySelectorAll('.fsum-pill');
   if (!pills.length) return null;
@@ -1836,7 +1843,7 @@ function fsumSnapReady(t){
   return true;
 }
 function fsumSnapBegin(t, n){
-  if (n.dist < 1){ fsumSnapAnimDone = true; fsumSnapLandedAt = Date.now(); fsumSnapArmDriftCheck(t); return; }
+  if (n.dist < 1){ fsumSnapAnimDone = true; fsumSnapLandedAt = Date.now(); fsumRestX = t.scrollLeft; updateFsumFades(); fsumSnapArmDriftCheck(t); return; }
   fsumSnapAnimDone = false;
   fsumSnapAnimate(t, n.target); /* its completion arms the drift check */
 }
@@ -1876,7 +1883,7 @@ function fsumSnapAnimate(t, target){
     var v = (k >= 1) ? target : start + (target - start) * e;
     t.scrollLeft = v; lastSet = v;
     if (k < 1) anim.raf = requestAnimationFrame(step);
-    else { fsumSnapAnim = null; fsumSnapAnimDone = true; fsumSnapLandedAt = Date.now(); fsumSnapArmDriftCheck(t); }
+    else { fsumSnapAnim = null; fsumSnapAnimDone = true; fsumSnapLandedAt = Date.now(); fsumRestX = target; updateFsumFades(); fsumSnapArmDriftCheck(t); }
   };
   anim.raf = requestAnimationFrame(step);
 }
@@ -1908,6 +1915,7 @@ function fsumSnapAnimate(t, target){
     fsumSnapAnimDone = false;
     fsumSnapLandedAt = 0;
     fsumVel = 0;
+    if (fsumRestX !== null){ fsumRestX = null; updateFsumFades(); }
   };
   t.addEventListener('pointerdown', function(){ fsumPointerDown = true; abandon(); });
   t.addEventListener('touchstart', abandon, { passive: true });
@@ -1974,7 +1982,7 @@ function onMinibarScroll(){
       if(!bar.classList.contains('show')){
         bar.classList.add('show');
         var ft = document.getElementById('filtersum-text');
-        if(ft) ft.scrollLeft = 0;
+        if(ft) { ft.scrollLeft = 0; fsumRestX = 0; updateFsumFades(); }
       }
     }
     else if(bottom > 140){ bar.classList.remove('show'); closeFsumMenu(); }
@@ -3226,7 +3234,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310412';
+var BUILD = '202612310438';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
