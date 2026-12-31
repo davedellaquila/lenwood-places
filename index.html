@@ -34,6 +34,7 @@ a{color:var(--rust)} button,input,select{font-family:-apple-system,system-ui,san
 .wrap{max-width:1120px;margin:0 auto;padding:0 18px 48px}
 .hero{padding:28px 0 8px}
 .hero-brand{display:flex;align-items:center;gap:16px;margin:10px 0 12px}
+.hero-brand{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hero-icon{width:clamp(50px,7vw,72px);height:auto;flex:none;border-radius:16px;border:1px solid var(--line);box-shadow:var(--shadow)}
 .hero-brand h1{margin:0}
 .kicker{font-family:-apple-system,system-ui,sans-serif;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);font-weight:700}
@@ -1444,6 +1445,32 @@ function scrollToResultsTop(){
     window.scrollTo({top: y, behavior: 'smooth'});
   }); });
 }
+
+/* Header jump (Dave, Dec 30, 2026): tapping the nameplate — the icon,
+   the kicker, the title (the .hero-brand block) — jumps the page to
+   the detent notch, the same landing the filter changes use
+   (scrollToResultsTop / detentLandingY, so the two can never drift
+   apart). Only the nameplate block is the target; the intro text and
+   its links below it keep their own behavior. A press that turns
+   into a scroll (pointer travels more than 10 px) never fires it,
+   and when the page already sits on the notch it is a no-op. */
+(function(){
+  var brand = document.querySelector('.hero-brand');
+  if(!brand) return;
+  var sx = 0, sy = 0, moved = false, down = false;
+  brand.addEventListener('pointerdown', function(e){ down = true; moved = false; sx = e.clientX; sy = e.clientY; });
+  brand.addEventListener('pointermove', function(e){ if(down && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) moved = true; });
+  brand.addEventListener('pointercancel', function(){ down = false; });
+  brand.addEventListener('pointerup', function(){
+    var wasDown = down, wasMoved = moved; down = false;
+    if(!wasDown || wasMoved) return;
+    var lv = document.getElementById('list-view');
+    if(lv && getComputedStyle(lv).display === 'none') return;
+    var y = detentLandingY(); if (y == null) return;
+    if (Math.abs(window.scrollY - y) <= 2) return;
+    scrollToResultsTop();
+  });
+})();
 /* Scroll detent (Dave, Dec 29, 2026): when a hand scroll crosses the
    notch position defined by detentLandingY below,
    the page settles onto that notch and holds for 200 ms — a detent, not
@@ -2933,7 +2960,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310039';
+var BUILD = '202612310213';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
