@@ -1556,7 +1556,7 @@ function scrollToResultsTop(){
    their own scroll never triggers it, and a single-event jump over
    120 px (scrollbar drag, keyboard leap) is never a detent either.
    Reduced-motion readers get no hold. */
-var detentPrevY = window.scrollY || 0, detentArmed = true, detentHolding = false, detentProgUntil = 0;
+var detentPrevY = window.scrollY || 0, detentArmed = true, detentHolding = false, detentProgUntil = 0, detentRestTimer = null;
 function detentLandingY(){
   /* The notch position (Dave, Dec 29, 2026, per his screenshot): the
      scroll offset where the results line sits directly beneath the
@@ -1596,10 +1596,42 @@ window.addEventListener('scroll', function(){
        keep the ribbon where it sits. */
     var ft2 = document.getElementById('filtersum-text');
     if (ft2) ft2.scrollLeft = 0;
+    /* The clamp is a landing on the notch, so the bar is presented
+       too (Dave, Dec 30, 2026). The notch sits in the bar's neutral
+       band by design, so the scroll rule alone never re-shows a bar
+       that an overshoot hid: a fast flick blows through the notch
+       (the >120 px jump exclusion lets it pass), the controls
+       bottom crosses the hide threshold, and when the return
+       crossing clamps the page back onto the notch the bar stayed
+       hidden. settleMinibar has always enforced the bar for
+       programmatic landings; the clamp now does it for manual ones. */
+    var bar3 = document.getElementById('filtersum');
+    if (bar3 && !bar3.classList.contains('show')) bar3.classList.add('show');
     if (navigator.vibrate){ try{ navigator.vibrate(10); }catch(e){} }
     setTimeout(function(){ detentHolding = false; }, 200);
   }
   if (!detentArmed && Math.abs(y - L) > 160) detentArmed = true;
+  /* Resting on the notch with the bar hidden is an arrival that
+     missed its presentation (the overshoot-and-drift-back path —
+     no clamp fired). Present it once the scroll has been quiet
+     150 ms: bar shown, ribbon from its start. Guarded to the
+     bar-hidden case, so it can never fire while a reader sits at
+     the notch using the pill menus (the bar is shown then). */
+  if (Math.abs(y - L) <= 2 && !detentHolding){
+    if (detentRestTimer) clearTimeout(detentRestTimer);
+    detentRestTimer = setTimeout(function(){
+      detentRestTimer = null;
+      var L2 = detentLandingY(); if (L2 == null) return;
+      if (Math.abs((window.scrollY || 0) - L2) > 2) return;
+      var bar2 = document.getElementById('filtersum');
+      if (bar2 && !bar2.classList.contains('show')){
+        bar2.classList.add('show');
+        var ft3 = document.getElementById('filtersum-text');
+        if (ft3) ft3.scrollLeft = 0;
+        if (typeof onMinibarScroll === 'function') onMinibarScroll();
+      }
+    }, 150);
+  }
   detentPrevY = y;
 }, { passive: true });
 function clearFsumFilter(kind){
@@ -3155,7 +3187,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310338';
+var BUILD = '202612310345';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
