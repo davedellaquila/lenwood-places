@@ -1590,6 +1590,23 @@ function detentLandingY(){
   if (bar){ bh = (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight; }
   return Math.max(0, c.getBoundingClientRect().top + (window.scrollY || 0) - bh);
 }
+function detentDisarmIfPast(){
+  /* The standing rule (Dave, Dec 30, 2026): arriving in the content
+     area by a jump disarms the detent \u2014 it is left in its passed
+     state, and the catch returns only via the 160 px re-arm. Any
+     navigation that places the page at or past the notch without
+     scrolling through it calls this: browser-restored scroll
+     (back/forward, reload, the update pill's reload, a fresh load
+     restored into the list) and the detail view's close, which
+     restores the saved list position outright. Landings through
+     landOnNotch (filter changes, Enter, the header-tap jump, Near
+     me, Saved, Hide visited) have disarmed directly since build
+     202612310451; this helper covers the jumps that never pass
+     through it. */
+  var L = detentLandingY(); if (L == null) return;
+  if ((window.scrollY || 0) >= L - 2) detentArmed = false;
+}
+window.addEventListener('pageshow', function(){ detentDisarmIfPast(); setTimeout(detentDisarmIfPast, 300); });
 window.addEventListener('scroll', function(){
   var y = window.scrollY || 0;
   if (detentHolding){ var L0 = detentLandingY(); if (L0 != null && Math.abs(y - L0) > 1) window.scrollTo(0, L0); detentPrevY = y; return; }
@@ -2723,9 +2740,10 @@ function showList(restore){
   if(coldDetail && wasDetail){
     coldDetail=false;
     var t=document.getElementById('card-'+wasDetail);
-    if(t){ t.scrollIntoView({block:'center'}); t.classList.add('hash-highlight'); setTimeout(function(){ t.classList.remove('hash-highlight'); }, 2600); return; }
+    if(t){ t.scrollIntoView({block:'center'}); detentDisarmIfPast(); t.classList.add('hash-highlight'); setTimeout(function(){ t.classList.remove('hash-highlight'); }, 2600); return; }
   }
   window.scrollTo(0, savedScrollY);
+  detentDisarmIfPast();
 }
 function goToDetail(slug){
   if(!bySlug[slug]) return;
@@ -3107,7 +3125,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310451';
+var BUILD = '202612310459';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
