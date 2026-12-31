@@ -1584,6 +1584,18 @@ window.addEventListener('scroll', function(){
   if (detentArmed && crossed && !jumped && Date.now() > detentProgUntil){
     detentArmed = false; detentHolding = true;
     window.scrollTo(0, L);
+    /* Arriving at the notch presents the ribbon from its start
+       (Dave, Dec 30, 2026) — the manual-arrival half of the rule
+       whose other half is the stuck-transition reset in
+       onMinibarScroll. A reader who was deep in the list with the
+       bar already stuck and the ribbon scrolled to its end crosses
+       the notch on the way up with no bar transition at all; the
+       detent clamp is that arrival, so the reset rides it. It fires
+       once per arrival (the detent re-arms 160 px away), never
+       while sitting at the notch — pill-menu changes made there
+       keep the ribbon where it sits. */
+    var ft2 = document.getElementById('filtersum-text');
+    if (ft2) ft2.scrollLeft = 0;
     if (navigator.vibrate){ try{ navigator.vibrate(10); }catch(e){} }
     setTimeout(function(){ detentHolding = false; }, 200);
   }
@@ -1783,7 +1795,21 @@ function onMinibarScroll(){
     var c = document.getElementById('controls'), bar = document.getElementById('filtersum');
     if(!c || !bar) return;
     var bottom = c.getBoundingClientRect().bottom;
-    if(bottom <= 72) bar.classList.add('show');
+    if(bottom <= 72){
+      /* The ribbon reset belongs to this transition (Dave, Dec 30,
+         2026): whenever the bar arrives into its stuck state — a
+         manual scroll from either direction, a landing, the header
+         jump — it presents from its start, geography and category
+         pills in view, never only its last pill. The reset fires on
+         the transition only: while the bar is already stuck, pill-
+         menu changes keep the ribbon where it sits (the persistence
+         rule), and nothing here re-fires. */
+      if(!bar.classList.contains('show')){
+        bar.classList.add('show');
+        var ft = document.getElementById('filtersum-text');
+        if(ft) ft.scrollLeft = 0;
+      }
+    }
     else if(bottom > 140){ bar.classList.remove('show'); closeFsumMenu(); }
   });
 }
@@ -3033,7 +3059,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310254';
+var BUILD = '202612310306';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
