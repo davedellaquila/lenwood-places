@@ -1858,15 +1858,30 @@ function fsumSnapSettle(){
 }
 function fsumSnapArmDriftCheck(t){
   if (fsumSnapCheck) clearTimeout(fsumSnapCheck);
-  fsumSnapCheck = setTimeout(function(){
+  /* A watch, not a single look (Dave, Dec 30, 2026: the leftward flick
+     stranded past its stop while the rightward one landed true). A
+     momentum tail that outlives the old one-shot check \u2014 longer in the
+     flick's primary direction \u2014 moved the ribbon after the check had
+     fired, and the landing window then refused every later settle, so it
+     rested wherever the tail died. The watch re-reads every 250 ms for
+     ~2 s; only a STABLE reading (the tail has died) that sits off the
+     stop earns the single instant correction. A true landing reads
+     stable and on-stop at the first check and is never touched: the
+     first landing stays final, in both directions. */
+  var lastX = t.scrollLeft, checks = 0;
+  var step = function(){
     fsumSnapCheck = null;
     if (!fsumSnapAnimDone) return;
     if (Date.now() < fsumSnapSuppressUntil) return;
     if (typeof fsumSeg !== 'undefined' && fsumSeg) return;
+    checks++;
+    var x = t.scrollLeft;
+    if (x !== lastX){ lastX = x; if (checks < 8) fsumSnapCheck = setTimeout(step, 250); return; }
     var n = fsumSnapNearest(t);
     if (!n) return;
-    if (n.dist > 3) t.scrollLeft = n.target;
-  }, 320);
+    if (n.dist > 1 && n.dist <= n.maxW / 2 + 10) { t.scrollLeft = n.target; fsumRestX = n.target; updateFsumFades(); }
+  };
+  fsumSnapCheck = setTimeout(step, 300);
 }
 function fsumSnapAnimate(t, target){
   if (fsumSnapAnim) cancelAnimationFrame(fsumSnapAnim.raf);
@@ -3234,7 +3249,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310438';
+var BUILD = '202612310444';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
