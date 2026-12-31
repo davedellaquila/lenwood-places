@@ -959,10 +959,18 @@ var driveWatchId=null, driveAnchor=null, driveLastRefresh=0;
    1.5\u20138 pale, 8\u201320 medium, 20\u201335 strong, over 35 deepest. */
 var drivePrevDist={}, driveRateHist={}, driveRateTick=0;
 var driveDistHist={}, driveHeading=null, drivePrevFix=null;
+var drivePrevRel={};
 function updateDriveRates(now){
   var dtH=(now-driveRateTick)/3600000;
   rows.forEach(function(r){
     if(r._dist==null){ r._rate=null; return; }
+    var relNow=driveRelBearing(r);
+    if(relNow!=null){
+      var wasBehind=(drivePrevRel[r.slug]!=null && drivePrevRel[r.slug]>=90 && drivePrevRel[r.slug]<=270);
+      var isBehind=(relNow>=90 && relNow<=270);
+      if(isBehind && !wasBehind){ driveDistHist[r.slug]=[]; driveRateHist[r.slug]=[]; delete drivePrevDist[r.slug]; r._rate=null; }
+      drivePrevRel[r.slug]=relNow;
+    }
     var dh=driveDistHist[r.slug]||(driveDistHist[r.slug]=[]);
     dh.push(r._dist); if(dh.length>4) dh.shift();
     var prev=drivePrevDist[r.slug];
@@ -979,6 +987,7 @@ function updateDriveRates(now){
 function trendOf(r){
   if(!state.drive || r._rate==null) return null;
   var v=r._rate, a=Math.abs(v);
+  if(v>0 && driveIsBehind(r)) return null;
   if(a<1.5) return null;
   var blue=v>0, band=a<8?0:a<20?1:a<35?2:3;
   var colors=blue?['#6d9fd8','#3f7fd0','#1f66c2','#0f4c9c']:['#e08a7d','#d95f4b','#c93a26','#a8230f'];
@@ -991,6 +1000,26 @@ function bearingDeg(lat1, lng1, lat2, lng2){
   var y=Math.sin(dl)*Math.cos(p2), x=Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl);
   return (Math.atan2(y, x)*180/Math.PI+360)%360;
 }
+/* Passed truth (Dave, Dec 31, 2026): the arrow and the background
+   colors must never disagree. The arrow renders the place's bearing
+   relative to the driver's heading; a relative bearing in [90, 270]
+   puts the place in the behind hemisphere — he has passed it (abeam
+   counts as passed, not approaching). Both color signals (the green
+   approaching highlight and the blue Doppler trend) key off this same
+   value, and updateDriveRates flushes a place's distance/rate history
+   at the ahead->behind crossing so a smoothed average straddling the
+   pass cannot keep the approaching color alive. driveRelBearing is
+   also what the arrow renders, so the two are the same number by
+   construction. When no heading exists yet the arrow is not rendered
+   and the colors fall back to the distance history alone. */
+function driveRelBearing(r){
+  if(driveHeading==null || r.latitude==null || r.longitude==null || !nearPos) return null;
+  return ((bearingDeg(nearPos.lat, nearPos.lng, r.latitude, r.longitude)-driveHeading)%360+360)%360;
+}
+function driveIsBehind(r){
+  var rel=driveRelBearing(r);
+  return rel!=null && rel>=90 && rel<=270;
+}
 /* Approaching highlight (Dave, Dec 29, 2026): a place whose distance has
    fallen across the recent refreshes (a 4-sample window, a 0.003 mi
    jitter allowance per step, at least 0.01 mi of total closing) and is
@@ -998,6 +1027,7 @@ function bearingDeg(lat1, lng1, lat2, lng2){
    condition lapsing reverts the row on the next refresh. */
 function approachingOf(r){
   if(!state.drive || r._dist==null || r._dist>=0.2) return false;
+  if(driveIsBehind(r)) return false;
   var h=driveDistHist[r.slug]; if(!h || h.length<3) return false;
   if(h[0]-h[h.length-1]<0.01) return false;
   for(var i=1;i<h.length;i++){ if(h[i]-h[i-1]>0.003) return false; }
@@ -1011,7 +1041,7 @@ function approachingOf(r){
    heading exists the arrow is not rendered at all. */
 function driveArrowHTML(r){
   if(!state.drive || driveHeading==null || r._dist==null || r.latitude==null || r.longitude==null || !nearPos) return '';
-  var rel=((bearingDeg(nearPos.lat, nearPos.lng, r.latitude, r.longitude)-driveHeading)%360+360)%360;
+  var rel=driveRelBearing(r); if(rel==null) return '';
   return '<span class="drv-arrow" style="transform:rotate('+(Math.round(rel)%360)+'deg)" aria-hidden="true">↑</span>';
 }
 var DRIVE_TYPE_LABELS={food:'Restaurant',winery:'Winery',sight:'Sight',road:'Road',marker:'Historical marker'};
@@ -1066,7 +1096,7 @@ function stopDriveWatch(){
   var df=$('drive-feature'); if(df){ df.hidden=true; df.innerHTML=''; df.onclick=null; df.style.background=''; df.style.borderColor=''; }
   var cu=$('coming-up'); if(cu) cu.hidden=true;
   drivePrevDist={}; driveRateHist={}; driveRateTick=0;
-  driveDistHist={}; driveHeading=null; drivePrevFix=null;
+  driveDistHist={}; driveHeading=null; drivePrevFix=null; drivePrevRel={};
   rows.forEach(function(r){ r._rate=null; });
 }
 function setDrive(on){
@@ -3145,7 +3175,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612312251';
+var BUILD = '202612312337';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
