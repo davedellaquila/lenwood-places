@@ -1430,6 +1430,22 @@ function activeFilterCount(){
   if(state.near) n++;
   return n;
 }
+/* Landing settle (Dave, Dec 30, 2026): a programmatic landing must
+   leave the minibar in its complete stuck state, the way a manual
+   scroll arrival does. A pure scroll jump does neither of these on
+   its own: the bar's pill row is a sideways scroller, and if it sits
+   scrolled (a pill-menu visit can leave it there) only the last pill
+   — the Near me / Drive pill — is in view when the bar slides in
+   (Dave's header-jump report: "the pills didn't appear"); and the
+   bar's show state is left to whatever the scroll events compute.
+   Filter changes mask the first because their re-render rebuilds the
+   row and resets its scroll position; the header tap re-renders
+   nothing, so the reset lives here, in the shared landing path. */
+function settleMinibar(){
+  var t = document.getElementById('filtersum-text');
+  if(t) t.scrollLeft = 0;
+  if(typeof onMinibarScroll === 'function') onMinibarScroll();
+}
 function scrollToResultsTop(){
   /* Filter-change landing = the detent notch (Dave, Dec 29, 2026 —
      supersedes the Dec 28, 2026 visited-bar landing): a pill clear, a
@@ -1443,6 +1459,7 @@ function scrollToResultsTop(){
   requestAnimationFrame(function(){ requestAnimationFrame(function(){
     var y = detentLandingY(); if (y == null) return;
     window.scrollTo({top: y, behavior: 'smooth'});
+    settleMinibar(); setTimeout(settleMinibar, 550);
   }); });
 }
 
@@ -1984,6 +2001,7 @@ function scrollToResults(){
     detentProgUntil = Date.now() + 800;
     var y = detentLandingY(); if (y == null) return;
     window.scrollTo({top: y, behavior: 'smooth'});
+    settleMinibar(); setTimeout(settleMinibar, 550);
   }); });
 }
 function lcFirst(t){ return t ? t.charAt(0).toLowerCase()+t.slice(1) : t; }
@@ -2960,7 +2978,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310213';
+var BUILD = '202612310221';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
