@@ -423,7 +423,7 @@ html{overscroll-behavior-y:none}
     <p class="ovmap-cap" id="ovmap-cap">The map loads as you scroll to it.</p>
     <div class="ovmap" id="ovmap"></div>
   </section>
-  <footer>Places are drawn live from the shared places database — the same records the Gold Country guides draw from, entered once and surfaced here for the South Bay and Santa Cruz country. Photos are credited on each place's page. <a href="https://lenwoodgazette.com/">Lenwood Gazette →</a> · <a href="https://events.fiddletowngazette.com/">Events calendar →</a> · <a href="https://places.fiddletowngazette.com/">Gold Country Places →</a></footer>
+  <footer>Places are drawn live from the shared places database — the same records the Gold Country guides draw from, entered once and surfaced here for the South Bay and Santa Cruz country. Photos are credited on each place's page. <a href="https://lenwoodgazette.com/">Lenwood Gazette →</a> · <a href="https://events.fiddletowngazette.com/">Events calendar →</a> · <a href="https://places.fiddletowngazette.com/">Gold Country Places →</a> · Build <span id="build-stamp"></span></footer>
 </div>
 
 <div id="detail-view" hidden>
@@ -3136,7 +3136,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310317';
+var BUILD = '202612310336';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
@@ -3164,6 +3164,7 @@ var BUILD = '202612310317';
     }).catch(function(){});
   }
   check(false);
+  var bs = document.getElementById('build-stamp'); if (bs) bs.textContent = BUILD;
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) check(true); });
   window.addEventListener('pageshow', function(e){ if(e.persisted) check(true); });
 })();
