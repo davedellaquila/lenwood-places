@@ -1646,7 +1646,7 @@ function renderFilterSummary(){
   var extras = [];
   if(extras.length) html += '<span class="fsum-extras"><span class="pill-label">' + esc(extras.join(' \u00B7 ')) + '</span></span>';
   t.innerHTML = html;
-  if(keepX) t.scrollLeft = keepX;
+  if(keepX){ t.scrollLeft = keepX; fsumSnapSuppressUntil = Date.now() + 350; } /* a restore is not a scroll: the ribbon detent must not treat it as one */
   t.querySelectorAll('.fsum-pill').forEach(function(p){
     p.addEventListener('click', function(ev){ ev.stopPropagation(); toggleFsumMenu(p.getAttribute('data-seg')); });
   });
@@ -1748,6 +1748,52 @@ function placeFsumMenu(){
   menu.scrollLeft = 0;
 }
 (function(){ var t = document.getElementById('filtersum-text'); if(t) t.addEventListener('scroll', placeFsumMenu); window.addEventListener('resize', placeFsumMenu); })();
+/* Ribbon detent (Dave, Dec 30, 2026): a lighter cousin of the page
+   detent for the minibar's sideways scroll. The ribbon tracks the
+   finger freely — no hold, no re-arm, no resistance — and once the
+   scroll has rested ~140 ms it settles with a short smooth ease
+   onto the nearest pill's leading edge, provided that edge is
+   within half the widest pill (the ribbon's own proximity: any rest
+   point qualifies, but the ease never travels far). A fresh touch
+   or wheel abandons a pending settle outright. Reduced-motion
+   readers get none of it, matching the page detent. Scripted
+   rather than CSS scroll-snap for one reason: the settle may only
+   follow a genuine scroll. A pill-menu change is not a scroll and
+   must never drag the ribbon to a boundary, but the re-render's
+   position restore IS a programmatic scroll, which CSS snap
+   cannot tell apart from a flick — this code can, via the
+   suppression stamp renderFilterSummary leaves when it restores,
+   and it also stays out of the way while a menu is open. */
+var fsumSnapTimer = null, fsumSnapSuppressUntil = 0;
+function fsumSnapSettle(){
+  fsumSnapTimer = null;
+  if (Date.now() < fsumSnapSuppressUntil) return;
+  if (typeof fsumSeg !== 'undefined' && fsumSeg) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var t = document.getElementById('filtersum-text'); if(!t) return;
+  var tr = t.getBoundingClientRect(), cur = t.scrollLeft, best = null, bestD = 1e9, maxW = 0;
+  t.querySelectorAll('.fsum-pill').forEach(function(p){
+    var r = p.getBoundingClientRect();
+    if (r.width > maxW) maxW = r.width;
+    var target = cur + (r.left - tr.left);
+    var d = Math.abs(target - cur);
+    if (d < bestD){ bestD = d; best = target; }
+  });
+  if (best == null || bestD < 1) return;
+  if (bestD > maxW / 2 + 10) return;
+  t.scrollTo({ left: Math.round(best), behavior: 'smooth' });
+}
+(function(){
+  var t = document.getElementById('filtersum-text'); if(!t) return;
+  t.addEventListener('scroll', function(){
+    if (fsumSnapTimer) clearTimeout(fsumSnapTimer);
+    fsumSnapTimer = setTimeout(fsumSnapSettle, 140);
+  }, { passive: true });
+  var abandon = function(){ if (fsumSnapTimer){ clearTimeout(fsumSnapTimer); fsumSnapTimer = null; } };
+  t.addEventListener('pointerdown', abandon, { passive: true });
+  t.addEventListener('touchstart', abandon, { passive: true });
+  t.addEventListener('wheel', abandon, { passive: true });
+})();
 function closeFsumMenu(){ fsumSeg = null; var m = document.getElementById('fsum-menu'); if(m) m.hidden = true; paintFsumOpen(); }
 function toggleFsumMenu(seg){ if(fsumSeg === seg){ closeFsumMenu(); } else { showFsumMenu(seg); } }
 function applyFsumPick(seg, v){
@@ -3059,7 +3105,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310306';
+var BUILD = '202612310309';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
