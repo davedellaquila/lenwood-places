@@ -923,7 +923,7 @@ function updateNearUI(){
   var dn=$('drive-note'); if(dn) dn.hidden=!state.drive;
   if(document.body) document.body.classList.toggle('drive', !!state.drive);
 }
-function setNearOff(){ stopDriveWatch(); state.near=false; nearPos=null; saveState(); updateNearUI(); renderPills(); renderGrid(true); }
+function setNearOff(){ stopDriveWatch(); state.near=false; nearPos=null; saveState(); updateNearUI(); renderPills(); renderGrid(true); detentDisarmIfPast(); }
 function requestNear(scroll){
   if(!('geolocation' in navigator)){ showNearMsg('This browser cannot share a location, so Near me is unavailable here.'); return; }
   showNearMsg('');
@@ -1078,6 +1078,7 @@ function stopDriveWatch(){
 function setDrive(on){
   if(on){ state.drive=true; saveState(); updateNearUI(); startDriveWatch(); }
   else { stopDriveWatch(); }
+  detentDisarmIfPast();
 }
 function renderDriveFeature(list){
   /* Retired (Dave, Dec 24, 2026): the oversized "Nearest now" feature card
@@ -1598,7 +1599,9 @@ function detentDisarmIfPast(){
      scrolling through it calls this: browser-restored scroll
      (back/forward, reload, the update pill's reload, a fresh load
      restored into the list) and the detail view's close, which
-     restores the saved list position outright. Landings through
+     restores the saved list position outright. Filter changes
+     that re-render in place call it too \u2014 Dave's addition, same
+     evening: any filter change, however made, disarms. Landings through
      landOnNotch (filter changes, Enter, the header-tap jump, Near
      me, Saved, Hide visited) have disarmed directly since build
      202612310451; this helper covers the jumps that never pass
@@ -1675,7 +1678,7 @@ function clearFsumFilter(kind){
   else if(kind === 'saved'){ state.savedOnly = false; var sp2 = document.getElementById('saved-only'); if(sp2) sp2.setAttribute('aria-pressed', 'false'); }
   else if(kind === 'visited'){ state.hideVisited = false; if(typeof updateVisitedBar === 'function') updateVisitedBar(); }
   state.shown = PAGE; saveState(); closeFsumMenu(); renderPills(); renderGrid(true);
-  if(kind !== 'q'){ landPreserveAt = Date.now(); scrollToResultsTop(); }
+  if(kind !== 'q'){ landPreserveAt = Date.now(); scrollToResultsTop(); } else { detentDisarmIfPast(); }
 }
 function renderFilterSummary(){
   var t = document.getElementById('filtersum-text'), badge = document.getElementById('filtersum-n');
@@ -1822,7 +1825,7 @@ function applyFsumPick(seg, v){
     if(v === 'off'){ if(state.near){ setNearOff(); showNearMsg(''); scrollToResultsTop(); } return; }
     if(state.near && String(state.nearRadius) === v) return;
     state.nearRadius = v;
-    if(state.near){ saveState(); updateNearUI(); renderPills(); renderGrid(true); }
+    if(state.near){ saveState(); updateNearUI(); renderPills(); renderGrid(true); detentDisarmIfPast(); }
     else { saveState(); requestNear(true); }
     return;
   }
@@ -2839,7 +2842,7 @@ qEl.addEventListener('input', function(){
      a keystroke drops the iPad keyboard mid-word — the programmatic scroll
      also trips the filter collapse, which hides this input and kills focus
      outright. Typing must never move the page; the list filters in place. */
-  qTimer=setTimeout(function(){ state.q=qEl.value; state.shown=PAGE; saveState(); renderPills(); renderGrid(true); }, 160);
+  qTimer=setTimeout(function(){ state.q=qEl.value; state.shown=PAGE; saveState(); renderPills(); renderGrid(true); detentDisarmIfPast(); }, 160);
 });
 /* Enter in the text filter lands on the results — fleet standing rule (Dave, 2026-12-17): typing never
    scrolls and the clear-x never scrolls, but Enter is the deliberate
@@ -2853,7 +2856,7 @@ if(qClear){ qClear.addEventListener('click', function(){
   /* Clear ONLY the text — category/town pills keep their state, exactly as
      if the characters had been deleted by hand (Dave, Nov 24, 2026). */
   qEl.value=''; clearTimeout(qTimer);
-  state.q=''; state.shown=PAGE; saveState(); renderPills(); renderGrid(true);
+  state.q=''; state.shown=PAGE; saveState(); renderPills(); renderGrid(true); detentDisarmIfPast();
   updateQClear(); qEl.focus();
 }); }
 updateQClear();
@@ -2884,7 +2887,7 @@ document.addEventListener('visibilitychange', function(){
   }
 });
 document.querySelectorAll('[data-near-radius]').forEach(function(x){
-  x.addEventListener('click', function(){ state.nearRadius=x.getAttribute('data-near-radius'); saveState(); updateNearUI(); renderPills(); renderGrid(true); });
+  x.addEventListener('click', function(){ state.nearRadius=x.getAttribute('data-near-radius'); saveState(); updateNearUI(); renderPills(); renderGrid(true); detentDisarmIfPast(); });
 });
 document.querySelectorAll('[data-drive-view]').forEach(function(x){
   x.addEventListener('click', function(){ state.driveView=x.getAttribute('data-drive-view'); saveState(); updateNearUI(); renderGrid(true); });
@@ -3125,7 +3128,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310459';
+var BUILD = '202612310504';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
