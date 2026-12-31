@@ -60,7 +60,10 @@ h1{font-family:Georgia,serif;font-size:clamp(38px,6vw,64px);line-height:.95;marg
   color:var(--ink);cursor:pointer;text-align:left;min-height:44px;font-family:Inter,system-ui,sans-serif;
   box-shadow:none;pointer-events:none;transition:transform .24s ease}
 .filtersum.show{transform:translate(-50%,0);pointer-events:auto}
-.filtersum-text{flex:1 1 auto;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;font-weight:600;background:transparent;border:none;padding:0;box-shadow:none;min-width:0}
+.filtersum-text{flex:1 1 auto;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;font-weight:600;background:transparent;border:none;padding:0 0 0 26px;box-shadow:none;min-width:0}
+/* The 26px left padding is the fade gradient's width (Dave, Dec 30, 2026):
+   a landed pill's left edge rests at the gradient's right edge, fully
+   clear of the fade \u2014 the first pill included, at scroll position 0. */
 .filtersum.fs-fit1 .filtersum-text{font-size:12.5px}
 .filtersum.fs-fit2 .filtersum-text{font-size:11px}
 .filtersum-cta{flex:none;display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--rust);
@@ -1809,6 +1812,7 @@ function placeFsumMenu(){
    reduced-motion readers get none of it. */
 var fsumSnapTimer = null, fsumSnapSuppressUntil = 0, fsumSnapAnim = null, fsumSnapCheck = null, fsumSnapAnimDone = false, fsumSnapLandedAt = 0;
 var fsumVelX = null, fsumVelT = 0, fsumVel = 0, fsumPointerDown = false;
+var FSUM_FADE = 26; /* the left fade gradient's rendered width, px \u2014 a stop is the pill's edge at the gradient's right edge (Dave, Dec 30, 2026) */
 function fsumSnapNearest(t){
   var pills = t.querySelectorAll('.fsum-pill');
   if (!pills.length) return null;
@@ -1816,7 +1820,7 @@ function fsumSnapNearest(t){
   for (var i = 0; i < pills.length; i++){
     var r = pills[i].getBoundingClientRect();
     if (r.width > maxW) maxW = r.width;
-    var target = cur + (r.left - tr.left);
+    var target = cur + (r.left - tr.left) - FSUM_FADE; /* land the edge at the gradient's right edge, not under it */
     target = Math.max(0, Math.min(target, t.scrollWidth - t.clientWidth));
     var d = Math.abs(target - cur);
     if (!best || d < best.dist) best = { target: target, dist: d };
@@ -3222,7 +3226,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202612310406';
+var BUILD = '202612310412';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
