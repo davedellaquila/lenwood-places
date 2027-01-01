@@ -2392,10 +2392,13 @@ function renderDetailStories(slug){
     return '<a class="featrow" href="'+esc(s.url)+'" target="_blank" rel="noopener">'+meta+'<span class="featname">'+esc(s.title)+'</span></a>';
   }).join('');
 }
-function evRowHTML(ev){
+function evRowHTML(ev, isPast){
   var when=fmtDate(ev.start_date)+(ev.start_time?' · '+fmtTime(ev.start_time)+(ev.end_time?' – '+fmtTime(ev.end_time):''):'');
   var q=encodeURIComponent(ev.host_org||ev.name);
-  return '<a class="evrow" href="'+EVENTS_URL+'?q='+q+'"><span class="evwhen">'+esc(when)+'</span><span class="evname">'+esc(ev.name)+'</span></a>';
+  /* Past rows carry when=past so the events viewer lands on its Past
+     range with the clicked event in it (Events Buddy, Jan 1, 2027);
+     upcoming rows keep the plain ?q= link. */
+  return '<a class="evrow" href="'+EVENTS_URL+'?q='+q+(isPast?'&when=past':'')+'"><span class="evwhen">'+esc(when)+'</span><span class="evname">'+esc(ev.name)+'</span></a>';
 }
 function renderDetailEvents(slug){
   var evs=evByLoc[slug]||[];
@@ -2410,7 +2413,7 @@ function renderDetailEvents(slug){
      them, and only then. */
   if(past.length){
     pastEl.innerHTML='<button class="evpast-btn" id="evpast-btn" type="button" aria-expanded="false" aria-controls="evpast-list">Past events ('+past.length+')<span class="evpast-chev" aria-hidden="true">▸</span></button>'
-      +'<div class="evpast-list" id="evpast-list" hidden>'+past.map(evRowHTML).join('')+'</div>';
+      +'<div class="evpast-list" id="evpast-list" hidden>'+past.map(function(ev){ return evRowHTML(ev, true); }).join('')+'</div>';
     $('evpast-btn').addEventListener('click', function(){
       var list=$('evpast-list'), btn=$('evpast-btn'), open=list.hidden;
       list.hidden=!open;
@@ -3293,7 +3296,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202701012153';
+var BUILD = '202701012343';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
