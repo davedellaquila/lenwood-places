@@ -1311,6 +1311,18 @@ function loadEvents(){
 }
 function applyEvents(events){
   var evs = events.map(function(ev){ return {ev:ev, hn:normName(ev.host_org), ln:normName(ev.location)}; });
+  /* Place-name aliases (Jan 1, 2027, unmatched-venue report): a record
+     may carry `aliases` — other names the venue is actually billed as
+     ("Kennedy Gold Mine" for Kennedy Mine). Name and aliases are tested
+     by the one nameMatches() helper under identical rules, so an alias
+     can never drift from the name's matching. The one-word town-name
+     rule stays name-only. */
+  function nameMatches(rn, x){
+    var rnWords=rn.split(' ').length;
+    return (x.hn && x.hn===rn) || (x.ln && (x.ln===rn
+      || (rnWords>=2 && phraseIn(x.ln, rn))
+      || (x.ln.length>=8 && x.ln.split(' ').length>=2 && rn.indexOf(x.ln)===0 && (rn.length===x.ln.length || rn.charAt(x.ln.length)===' '))));
+  }
   /* Place->event matching (fixed Dec 13, 2026): a place claims an event only
      on an exact host/location name, a whole-phrase containment of a multi-word
      place name in the location, the location as a prefix of the place name,
@@ -1348,10 +1360,11 @@ function applyEvents(events){
     var rn=r._nn; if(!rn) return;
     var rnWords=rn.split(' ').length;
     evs.forEach(function(x){
-      var match = (x.hn && x.hn===rn) || (x.ln && (x.ln===rn
-        || (rnWords>=2 && phraseIn(x.ln, rn))
-        || (x.ln.length>=8 && x.ln.split(' ').length>=2 && rn.indexOf(x.ln)===0 && (rn.length===x.ln.length || rn.charAt(x.ln.length)===' '))
-        || (rnWords===1 && cityWords[rn] && townWordIn(x.ln, rn))));
+      var match = nameMatches(rn, x)
+        || (rnWords===1 && cityWords[rn] && x.ln && townWordIn(x.ln, rn));
+      if(!match && r._aliases){
+        for(var ai=0; ai<r._aliases.length; ai++){ if(nameMatches(r._aliases[ai], x)){ match=true; break; } }
+      }
       if(match){ (evByLoc[r.slug]=evByLoc[r.slug]||[]).push(x.ev); }
     });
   });
@@ -3122,7 +3135,7 @@ function ingestLocations(all){
     /* The locations.category column (added + backfilled Nov 24, 2026) is authoritative;
        categoryOf() remains only as the fallback for a row that arrives without one. */
     r._cat=(r.category==='marker'||r.category==='winery'||r.category==='food'||r.category==='sight'||r.category==='road') ? r.category : categoryOf(r); bySlug[r.slug]=r;
-    r._nn=normName(r.name);
+    r._nn=normName(r.name); r._aliases=(Array.isArray(r.aliases)?r.aliases:[]).map(normName).filter(function(a){ return a && a!==r._nn; });
     r._hay=searchNorm([r.name,r.city,r.region,r.address,r.short_description].join(' '));
   });
   rows.sort(function(a,b){ return a.name.localeCompare(b.name); });
@@ -3244,7 +3257,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202701011827';
+var BUILD = '202701012138';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
