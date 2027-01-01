@@ -352,6 +352,11 @@ footer{font-family:-apple-system,system-ui,sans-serif;font-size:12.5px;color:var
 .detail-actions{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap}
 .detail-events{margin-top:24px}
 .detail-events h2{font-family:Georgia,serif;font-size:24px;margin:0 0 10px}
+.evpast-btn{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:4px;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--ink);font-family:Inter,sans-serif;font-size:14.5px;font-weight:600;cursor:pointer;box-shadow:var(--shadow);text-align:left}
+.evpast-btn:hover{border-color:var(--gold)}
+.evpast-btn .evpast-chev{margin-left:auto;color:var(--muted);transition:transform .15s ease}
+.evpast-btn.open .evpast-chev{transform:rotate(90deg)}
+.evpast-list{margin-top:8px}
 .detail-stories{margin-top:24px}
 .detail-stories h2{font-family:Georgia,serif;font-size:24px;margin:0 0 10px}
 .evrow{display:flex;gap:12px;align-items:baseline;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin-bottom:8px;text-decoration:none;color:var(--ink);box-shadow:var(--shadow)}
@@ -470,6 +475,7 @@ html{overscroll-behavior-y:none}
       <div class="detail-events" id="detail-events" hidden>
         <h2>Upcoming events here</h2>
         <div id="detail-events-list"></div>
+        <div id="detail-events-past"></div>
       </div>
       <div class="detail-stories" id="detail-stories" hidden>
         <h2>Featured in</h2>
@@ -878,7 +884,7 @@ function regionApplies(){ return state.cat==='winery' && !!state.region; }
 
 
 /* ---------- state ---------- */
-var rows = [], bySlug = {}, evByLoc = {}, eventsLoaded = false;
+var rows = [], bySlug = {}, evByLoc = {}, evPastByLoc = {}, eventsLoaded = false;
 var state = { q:'', cat:'all', town:'', region:'', county:'', geoMode:'towns', shown: PAGE, hideVisited:false, savedOnly:false, near:false, nearRadius:'25', drive:false, driveView:'compact' };
 try{
   var saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
@@ -1302,11 +1308,13 @@ function loadEvents(){
      Supabase REST read. The upcoming-only filter the REST query applied
      server-side runs here instead. (Locations read from Firestore too,
      since Dec 16, 2026 — see fetchLocationsFS.) */
-  var today=new Date(); var iso=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
   return fetch(WIDGET_EVENTS_URL, {cache:'no-store'}).then(function(r){
     if(!r.ok) throw new Error('events feed '+r.status); return r.json();
   }).then(function(events){
-    return events.filter(function(ev){ return ev.start_date && ev.start_date>=iso; });
+    /* Past events ride along since Jan 1, 2027 (Dave: viewable on a
+       place page on demand, "just not all the time") — applyEvents
+       splits each place's matches into upcoming and past. */
+    return events.filter(function(ev){ return !!ev.start_date; });
   });
 }
 function applyEvents(events){
@@ -1355,7 +1363,8 @@ function applyEvents(events){
     }
     return false;
   }
-  evByLoc={};
+  evByLoc={}; evPastByLoc={};
+  var _td=new Date(); var todayIso=_td.getFullYear()+'-'+String(_td.getMonth()+1).padStart(2,'0')+'-'+String(_td.getDate()).padStart(2,'0');
   rows.forEach(function(r){
     var rn=r._nn; if(!rn) return;
     var rnWords=rn.split(' ').length;
@@ -1365,7 +1374,16 @@ function applyEvents(events){
       if(!match && r._aliases){
         for(var ai=0; ai<r._aliases.length; ai++){ if(nameMatches(r._aliases[ai], x)){ match=true; break; } }
       }
-      if(match){ (evByLoc[r.slug]=evByLoc[r.slug]||[]).push(x.ev); }
+      if(match){
+        if(x.ev.start_date>=todayIso){ (evByLoc[r.slug]=evByLoc[r.slug]||[]).push(x.ev); }
+        else{ (evPastByLoc[r.slug]=evPastByLoc[r.slug]||[]).push(x.ev); }
+      }
+    });
+  });
+  Object.keys(evPastByLoc).forEach(function(s){
+    evPastByLoc[s].sort(function(a,b){
+      if(a.start_date!==b.start_date) return a.start_date<b.start_date?1:-1;
+      return (a.name||'')<(b.name||'')?-1:1;
     });
   });
   eventsLoaded=true;
@@ -2374,16 +2392,34 @@ function renderDetailStories(slug){
     return '<a class="featrow" href="'+esc(s.url)+'" target="_blank" rel="noopener">'+meta+'<span class="featname">'+esc(s.title)+'</span></a>';
   }).join('');
 }
+function evRowHTML(ev){
+  var when=fmtDate(ev.start_date)+(ev.start_time?' · '+fmtTime(ev.start_time)+(ev.end_time?' – '+fmtTime(ev.end_time):''):'');
+  var q=encodeURIComponent(ev.host_org||ev.name);
+  return '<a class="evrow" href="'+EVENTS_URL+'?q='+q+'"><span class="evwhen">'+esc(when)+'</span><span class="evname">'+esc(ev.name)+'</span></a>';
+}
 function renderDetailEvents(slug){
   var evs=evByLoc[slug]||[];
-  var box=$('detail-events'), listEl=$('detail-events-list');
-  if(!eventsLoaded || !evs.length){ box.hidden=true; return; }
+  var past=evPastByLoc[slug]||[];
+  var box=$('detail-events'), listEl=$('detail-events-list'), pastEl=$('detail-events-past');
+  if(!eventsLoaded || (!evs.length && !past.length)){ box.hidden=true; return; }
   box.hidden=false;
-  listEl.innerHTML=evs.map(function(ev){
-    var when=fmtDate(ev.start_date)+(ev.start_time?' · '+fmtTime(ev.start_time)+(ev.end_time?' – '+fmtTime(ev.end_time):''):'');
-    var q=encodeURIComponent(ev.host_org||ev.name);
-    return '<a class="evrow" href="'+EVENTS_URL+'?q='+q+'"><span class="evwhen">'+esc(when)+'</span><span class="evname">'+esc(ev.name)+'</span></a>';
-  }).join('');
+  box.querySelector('h2').textContent = evs.length ? 'Upcoming events here' : 'Events here';
+  listEl.innerHTML=evs.map(evRowHTML).join('');
+  /* Past events on demand (Dave, Jan 1, 2027): collapsed on every
+     render, no persistence — the reader opens them when they want
+     them, and only then. */
+  if(past.length){
+    pastEl.innerHTML='<button class="evpast-btn" id="evpast-btn" type="button" aria-expanded="false" aria-controls="evpast-list">Past events ('+past.length+')<span class="evpast-chev" aria-hidden="true">▸</span></button>'
+      +'<div class="evpast-list" id="evpast-list" hidden>'+past.map(evRowHTML).join('')+'</div>';
+    $('evpast-btn').addEventListener('click', function(){
+      var list=$('evpast-list'), btn=$('evpast-btn'), open=list.hidden;
+      list.hidden=!open;
+      btn.setAttribute('aria-expanded', String(open));
+      btn.classList.toggle('open', open);
+    });
+  } else {
+    pastEl.innerHTML='';
+  }
 }
 /* ---------- photo galleries: cover photo + locations.photos extras ----------
    Each photo carries its own credit and an honesty kind. The cover's kind is
@@ -3257,7 +3293,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202701012138';
+var BUILD = '202701012153';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
