@@ -837,6 +837,11 @@ function isOutOfState(r){ return !!OOS_SLUGS[r.slug]; }
 var MUSEUM_SLUGS = {"triton-museum-of-art":1};
 function isMuseum(r){ return !!MUSEUM_SLUGS[r.slug]; }
 var TAGFNS = {
+  /* Marker dual membership (Dave, Jan 1, 2027 — "One record: the place
+     carries its marker"): a place record documenting a historical
+     marker (a `marker` object on the record) also belongs under the
+     Historical markers filter, alongside pure marker records. */
+  marker: function(r){ return r._cat==='marker' || !!r.marker; },
   museum: isMuseum,
   chinese: isChinese,
   asian: isAsian,
@@ -1435,7 +1440,7 @@ function facetTowns(){
 }
 function renderPills(){
   var counts={all:0, marker:0, winery:0, food:0, sight:0, road:0, burger:0, pizza:0, saloon:0, roadhouse:0, chinese:0, asian:0, italian:0, steakhouse:0, cafes:0, grills:0, mexican:0, museum:0, cider:0, bbq:0, sandwiches:0, poi:0, other:0, overlooks:0, pullouts:0, lakes:0, waterfalls:0, breweries:0, lodging:0, outofstate:0};
-  rows.forEach(function(r){ if(isOutOfState(r)){ if(state.hideVisited && visited[r.slug]) return; if(state.savedOnly && !savedSet[r.slug]) return; var oq=searchNorm(state.q); if(oq && r._hay.indexOf(oq)===-1) return; counts.outofstate++; return; } if(!passesExcept(r, 'cat')) return; counts.all++; counts[r._cat]++; if(r._cat!=='winery' && WINERY_NAMES[(r.name||'').toLowerCase()]) counts.winery++; for(var t in TAGS){ if(TAGS[t][r.slug]) counts[t]++; } for(var f in TAGFNS){ if(TAGFNS[f](r)) counts[f]++; } });
+  rows.forEach(function(r){ if(isOutOfState(r)){ if(state.hideVisited && visited[r.slug]) return; if(state.savedOnly && !savedSet[r.slug]) return; var oq=searchNorm(state.q); if(oq && r._hay.indexOf(oq)===-1) return; counts.outofstate++; return; } if(!passesExcept(r, 'cat')) return; counts.all++; counts[r._cat]++; if(r._cat!=='winery' && WINERY_NAMES[(r.name||'').toLowerCase()]) counts.winery++; for(var t in TAGS){ if(TAGS[t][r.slug]) counts[t]++; } for(var f in TAGFNS){ if(f!==r._cat && TAGFNS[f](r)) counts[f]++; } });
   if(state.cat!=='all' && !counts[state.cat]){ state.cat='all'; saveState(); }
   var html='';
   CATS.forEach(function(c){
@@ -1844,7 +1849,7 @@ function updateFsumFades(){
 var fsumSeg = null;
 function catCounts(){
   var counts={all:0, marker:0, winery:0, food:0, sight:0, road:0, burger:0, pizza:0, saloon:0, roadhouse:0, chinese:0, asian:0, italian:0, steakhouse:0, cafes:0, grills:0, mexican:0, museum:0, cider:0, bbq:0, sandwiches:0, poi:0, other:0, overlooks:0, pullouts:0, lakes:0, waterfalls:0, breweries:0, lodging:0, outofstate:0};
-  rows.forEach(function(r){ if(isOutOfState(r)){ if(state.hideVisited && visited[r.slug]) return; if(state.savedOnly && !savedSet[r.slug]) return; var oq=searchNorm(state.q); if(oq && r._hay.indexOf(oq)===-1) return; counts.outofstate++; return; } if(!passesExcept(r, 'cat')) return; counts.all++; counts[r._cat]++; if(r._cat!=='winery' && WINERY_NAMES[(r.name||'').toLowerCase()]) counts.winery++; for(var t in TAGS){ if(TAGS[t][r.slug]) counts[t]++; } for(var f in TAGFNS){ if(TAGFNS[f](r)) counts[f]++; } });
+  rows.forEach(function(r){ if(isOutOfState(r)){ if(state.hideVisited && visited[r.slug]) return; if(state.savedOnly && !savedSet[r.slug]) return; var oq=searchNorm(state.q); if(oq && r._hay.indexOf(oq)===-1) return; counts.outofstate++; return; } if(!passesExcept(r, 'cat')) return; counts.all++; counts[r._cat]++; if(r._cat!=='winery' && WINERY_NAMES[(r.name||'').toLowerCase()]) counts.winery++; for(var t in TAGS){ if(TAGS[t][r.slug]) counts[t]++; } for(var f in TAGFNS){ if(f!==r._cat && TAGFNS[f](r)) counts[f]++; } });
   return counts;
 }
 function fsumItemsHTML(items, current){
@@ -3296,7 +3301,7 @@ document.addEventListener('keydown', function(e){
    impossible; if the copy is somehow still stale after that, a quiet pill
    offers the refresh by tap. A foreground check that finds a detail view
    open shows the pill instead of yanking the page. */
-var BUILD = '202701012343';
+var BUILD = '202701020028';
 (function(){
   var GUARD = 'gcdb.reloadedFor';
   function servedBuild(html){ var m = /var BUILD = '([0-9]+)'/.exec(html); return m ? m[1] : null; }
